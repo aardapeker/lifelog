@@ -298,6 +298,7 @@ export async function setStationSoundsOn(db: SQLiteDatabase, on: boolean): Promi
 /* ── playing them ── */
 
 const BED_VOLUME = 0.12; // well under the voice (0.16 was a bit loud, Arda said)
+const NEWS_BED_VOLUME = 0.16; // the bulletin's music sits a little higher: it's part of the news, not background
 
 let bed: AudioPlayer | null = null;
 let ambience: AudioPlayer | null = null;
@@ -342,8 +343,20 @@ function fade(player: AudioPlayer, to: number, ms: number): Promise<void> {
   });
 }
 
-/** The music bed fades in under the hosts (if one is picked and it's on) and loops until the talk ends (Arda: loop again, Nov 24). */
-export async function bedIn(station: string): Promise<void> {
+/*
+ * The news has its own bed: the news music (the same recording whose first seconds open the bulletin, see
+ * sfxRecordings.ts), looping under the whole bulletin instead of the station's bed. It picks up where the opener
+ * stops, so the music carries on rather than starting again. "News report music" (freesound_community, Pixabay),
+ * its 22 s of music, cut with ffmpeg.
+ */
+const NEWS_BED = require('../../assets/sounds/news-bed.mp3');
+const NEWS_OPENER_END_S = 4.1; // where the opener (its first 4.2 s, from 1.0 s) leaves off in news-bed.mp3
+
+/**
+ * The music bed fades in under the hosts (if one is picked and it's on) and loops until the talk ends (Arda: loop
+ * again, Nov 24). `news`: the news music instead, loud enough to be the bulletin's music, not a whisper.
+ */
+export async function bedIn(station: string, news = false): Promise<void> {
   if (!enabled) return;
   stopBed();
   if (showWeather) {
@@ -354,12 +367,18 @@ export async function bedIn(station: string): Promise<void> {
     quietly(() => a.play());
     fade(a, AMBIENCE_VOLUME, 900);
   }
-  const uri = nextBed(station);
+  const uri = news ? NEWS_BED : nextBed(station);
   if (!uri) return;
   const player = createAudioPlayer(uri);
   bed = player;
   quietly(() => (player.loop = true)); // a long talk outlasts a 30-second preview: it starts over, as Arda prefers
   quietly(() => (player.volume = 0));
+  if (news) {
+    await player.seekTo(NEWS_OPENER_END_S).catch(() => {});
+    quietly(() => player.play());
+    await fade(player, NEWS_BED_VOLUME, 500); // quick: it takes over from the opener as that fades
+    return;
+  }
   if (showRate !== 1) {
     quietly(() => (player.shouldCorrectPitch = false)); // the pitch drops with the speed: that's the "slowed" sound
     quietly(() => player.setPlaybackRate(showRate));
