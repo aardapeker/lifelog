@@ -15,6 +15,7 @@ import { useRadio, voicedIds } from '../../lib/radioEngine';
 import { plain, skinOf } from '../../lib/skins';
 import { colors, fonts, frost, radius } from '../../lib/theme';
 import { useSwipeToClose } from '../../lib/useSwipeToClose';
+import { voicedTalks, voiceMissing } from '../../lib/showVoices';
 import { makeOffline, OFFLINE_PLAYLIST, offlineState, openOfflinePlaylist } from '../../lib/offlineShows';
 
 /**
@@ -33,6 +34,13 @@ export default function ShowScreen() {
   const db = useSQLiteContext();
   const [offline, setOffline] = useState<{ on: boolean; playlist: string | null }>({ on: false, playlist: null });
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  // the hosts' voices, talk by talk: which are on the phone (checked again after voicing the missing ones)
+  const [voices, setVoices] = useState<Map<number, boolean>>(new Map());
+  const [voicing, setVoicing] = useState<{ done: number; total: number } | null>(null);
+  const [checked, setChecked] = useState(0);
+  useEffect(() => {
+    if (h) setVoices(voicedTalks(h.show, h.id));
+  }, [h, checked]);
   useEffect(() => {
     offlineState(db)
       .then((st) => setOffline({ on: st.shows.includes(id), playlist: st.playlist }))
@@ -51,7 +59,21 @@ export default function ShowScreen() {
   const n = s.slots.length;
   const open = !h.done && h.index < n; // stopped halfway: it can carry on
   const skin = skinOf(s.station.key);
-  const voiced = voicedIds(history).includes(h.id);
+  const voiced = voicedIds(history).includes(h.id); // its voices are kept on the phone (saved, or among the newest)
+  const talks = [...voices.values()];
+  const have = talks.filter(Boolean).length;
+  const missing = talks.length - have;
+  const voiceGaps = async () => {
+    setStatus({ kind: 'idle' });
+    if (!h.kept) keepShow(h.id, true); // voices of a show that isn't kept get cleared away
+    try {
+      await voiceMissing(s, h.id, (done, total) => setVoicing({ done, total }));
+    } catch (e) {
+      setStatus({ kind: 'err', msg: e instanceof Error ? e.message : String(e) });
+    }
+    setVoicing(null);
+    setChecked((c) => c + 1);
+  };
   const cover = s.slots[Math.min(h.index, n - 1)]?.track.image ?? s.slots[0]?.track.image;
   const minutes = Math.round(s.slots.reduce((a, x) => a + (x.track.durationMs || 0), 0) / 60_000);
   const startAt = (i: number) => play(h.id, true, i);
@@ -97,13 +119,28 @@ export default function ShowScreen() {
             <View style={styles.track}>
               <View style={[styles.heard, { width: `${Math.round((open ? h.index / Math.max(1, n) : 1) * 100)}%`, backgroundColor: skin.accent }]} />
             </View>
+            {/* the hosts' voices: one segment a talk, lit when it's voiced and on the phone */}
+            {talks.length > 0 && (
+              <View style={styles.voiceBar} accessibilityLabel={`${have} of ${talks.length} talks voiced`}>
+                {talks.map((on, k) => (
+                  <View key={k} style={[styles.voiceSeg, { backgroundColor: on ? skin.accent : 'rgba(255,255,255,0.14)' }]} />
+                ))}
+              </View>
+            )}
             <Text style={styles.voices}>
-              {!voiced
-                ? "🎙️ Script only: playing it voices the talks again (uses some of today's voice quota)."
-                : open
-                  ? '🎙️ Voices saved for the part you heard; the rest are made as it plays.'
-                  : '🎙️ All voices saved: plays without using the daily voice quota.'}
+              {missing === 0
+                ? '🎙️ All voices saved: plays without using the daily voice quota.'
+                : `🎙️ ${have} of ${talks.length} talks voiced. ${voiced ? 'The rest are made as it plays, ' : 'Playing it voices them, '}or voice them now.`}
             </Text>
+            {missing > 0 && (
+              <PillButton
+                label={voicing ? `Voicing ${voicing.done + 1} of ${voicing.total}…` : `🎙️ Voice the ${missing} missing ${missing === 1 ? 'talk' : 'talks'}`}
+                onPress={voiceGaps}
+                ghost
+                style={{ marginTop: 4 }}
+                disabled={!!voicing}
+              />
+            )}
           </View>
 
           {/* the choice */}
@@ -114,18 +151,14 @@ export default function ShowScreen() {
 
           {/* airplane mode: the songs in a playlist Spotify downloads, the voices kept on the phone */}
           <View style={styles.offline}>
-            {!offline.on && (open || !voiced) ? (
-              // only a show heard to the end, with its voices kept, has every talk on the phone (voices are made as it plays)
-              <Text style={styles.offlineText}>
-                {open
-                  ? '⬇ Listen to the end once (with internet), and it can be made playable offline: its voices are made as it plays.'
-                  : '⬇ Its voices weren\'t kept. Play it again to the end (with internet), and it can be made playable offline.'}
-              </Text>
+            {!offline.on && missing > 0 ? (
+              // on a plane every talk needs its voice on the phone
+              <Text style={styles.offlineText}>⬇ Once every talk has its voice, it can be made playable offline.</Text>
             ) : offline.on ? (
               <>
                 <Text style={styles.offlineText}>
                   {`⬇ Ready for airplane mode: its songs are in "${OFFLINE_PLAYLIST}" in Spotify. Download that playlist once in Spotify, and new songs follow by themselves.`}
-                  {!voiced && ' Play the show once with internet, so its voices are saved too.'}
+                  {missing > 0 && ` ${missing} ${missing === 1 ? 'talk still needs its' : 'talks still need their'} voice.`}
                 </Text>
                 {offline.playlist && <PillButton label="Open it in Spotify" ghost onPress={() => openOfflinePlaylist(offline.playlist!)} />}
               </>
@@ -155,7 +188,7 @@ export default function ShowScreen() {
                     </Text>
                     {said && (
                       <Text style={styles.talk} numberOfLines={2}>
-                        <Ionicons name={x.label === 'News' ? 'newspaper-outline' : x.label === 'Commercial' ? 'megaphone-outline' : 'mic-outline'} size={12} color={skin.accent} />{' '}
+                        <Ionicons name={x.label === 'News' ? 'newspaper-outline' : x.label === 'Commercial' ? 'megaphone-outline' : 'mic-outline'} size={12} color={voices.get(i) ? skin.accent : colors.muted} />{' '}
                         {said.speaker}: {plain(said.text)}
                       </Text>
                     )}
@@ -204,6 +237,8 @@ const styles = StyleSheet.create({
   voices: { fontFamily: fonts.sansRegular, fontSize: 13, lineHeight: 18, color: colors.muted, textAlign: 'center', marginTop: 4 },
   buttons: { gap: 10, marginTop: 20 },
   offline: { gap: 10, marginTop: 14 },
+  voiceBar: { alignSelf: 'stretch', flexDirection: 'row', gap: 3, marginTop: 10 },
+  voiceSeg: { flex: 1, height: 5, borderRadius: 3 },
   offlineText: { fontFamily: fonts.sansRegular, fontSize: 13, lineHeight: 19, color: colors.muted },
   section: { fontFamily: fonts.sansBold, fontSize: 17, color: colors.text, marginTop: 28 },
   hint: { fontFamily: fonts.sansRegular, fontSize: 13, color: colors.muted, marginTop: 4, marginBottom: 12 },

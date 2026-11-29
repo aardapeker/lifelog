@@ -1,4 +1,5 @@
 import { voiceVolume } from './songText';
+import { talkLines } from './showVoices';
 import * as Notifications from 'expo-notifications';
 import { breadcrumb } from './crashLog';
 import { notify } from './notify';
@@ -238,12 +239,9 @@ function useRadioEngine() {
   const prepare = useCallback((i: number) => {
     const s = live.current.show;
     if (!s || i > s.slots.length || clips.current.has(i)) return;
-    // index slots.length is the goodbye after the last song
-    const said = i === s.slots.length ? s.outro : s.slots[i].talk;
-    if (!said.length) return;
-    // a commercial opens with the ad break's jingle, the news with its sting, like on real radio
-    const opener = ({ Commercial: 'jingle', News: 'news' } as Record<string, string>)[s.slots[i]?.label ?? ''];
-    const lines = opener && !said[0].text.includes(`<sfx:${opener}>`) ? [{ ...said[0], text: `<sfx:${opener}> ${said[0].text}` }, ...said.slice(1)] : said;
+    // index slots.length is the goodbye after the last song; the jingle or news sting goes in front (lib/showVoices)
+    const lines = talkLines(s, i);
+    if (!lines) return;
     // the newest shows keep their voices: a talk already made is played from the phone, for free
     const id = liveId.current;
     const saved = id ? showVoiceFile(id, i) : null;
