@@ -1,4 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useState } from 'react';
 import { Animated, Image, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,13 +8,14 @@ import { GlassArea } from '../../components/Glass';
 import Ionicons from '../../components/Icon';
 import { PressScale } from '../../components/motion';
 import { ago, ColourWash, duration, showName, useResumeShow, WASH_BASE } from '../../components/radioParts';
-import { IconButton, PillButton } from '../../components/ui';
+import { IconButton, PillButton, StatusLine, type Status } from '../../components/ui';
 import { hslToRgb, toHsl } from '../../lib/color';
 import { showAlert } from '../../lib/dialog';
 import { useRadio, voicedIds } from '../../lib/radioEngine';
 import { plain, skinOf } from '../../lib/skins';
 import { colors, fonts, frost, radius } from '../../lib/theme';
 import { useSwipeToClose } from '../../lib/useSwipeToClose';
+import { makeOffline, OFFLINE_PLAYLIST, offlineState, openOfflinePlaylist } from '../../lib/offlineShows';
 
 /**
  * A show from Recent shows, before you play it: its songs (and what the hosts said before each), how far you got,
@@ -26,6 +29,15 @@ export default function ShowScreen() {
   const close = () => (router.canGoBack() ? router.back() : router.replace('/radio'));
   const swipe = useSwipeToClose(close);
   const h = history.find((x) => x.id === id);
+  // airplane mode: is this show's music in the offline playlist?
+  const db = useSQLiteContext();
+  const [offline, setOffline] = useState<{ on: boolean; playlist: string | null }>({ on: false, playlist: null });
+  const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  useEffect(() => {
+    offlineState(db)
+      .then((st) => setOffline({ on: st.shows.includes(id), playlist: st.playlist }))
+      .catch(() => {});
+  }, [db, id]);
 
   if (!h)
     return (
@@ -43,6 +55,23 @@ export default function ShowScreen() {
   const cover = s.slots[Math.min(h.index, n - 1)]?.track.image ?? s.slots[0]?.track.image;
   const minutes = Math.round(s.slots.reduce((a, x) => a + (x.track.durationMs || 0), 0) / 60_000);
   const startAt = (i: number) => play(h.id, true, i);
+  const goOffline = async () => {
+    setStatus({ kind: 'busy' });
+    try {
+      if (!h.kept) keepShow(h.id, true); // its voices stay on the phone
+      const res = await makeOffline(db, h.id, s.slots.map((x) => x.track.uri).filter(Boolean));
+      setOffline({ on: true, playlist: res.playlist });
+      setStatus({ kind: 'idle' });
+      if (res.fresh)
+        showAlert('One last step, in Spotify', `Lifelog made the playlist "${OFFLINE_PLAYLIST}" in your Spotify. Tap ⬇ Download on it once: from then on, every show you make offline downloads by itself.`, [
+          { text: 'Later', style: 'cancel' },
+          { text: 'Open Spotify', onPress: () => openOfflinePlaylist(res.playlist) },
+        ]);
+      else setStatus({ kind: 'ok', msg: res.added ? `Added ${res.added} songs. Spotify downloads them by itself.` : 'Its songs were already there.' });
+    } catch (e) {
+      setStatus({ kind: 'err', msg: e instanceof Error ? e.message : String(e) });
+    }
+  };
 
   return (
     <GestureDetector gesture={swipe.gesture}>
@@ -77,6 +106,22 @@ export default function ShowScreen() {
           <View style={styles.buttons}>
             {open && <PillButton label={`Resume · song ${h.index + 1} of ${n}`} onPress={() => play(h.id, false)} full />}
             <PillButton label={open ? 'From the start' : 'Play it again'} onPress={() => play(h.id, true)} ghost={open} full />
+          </View>
+
+          {/* airplane mode: the songs in a playlist Spotify downloads, the voices kept on the phone */}
+          <View style={styles.offline}>
+            {offline.on ? (
+              <>
+                <Text style={styles.offlineText}>
+                  {`⬇ Ready for airplane mode: its songs are in "${OFFLINE_PLAYLIST}" in Spotify. Download that playlist once in Spotify, and new songs follow by themselves.`}
+                  {!voiced && ' Play the show once with internet, so its voices are saved too.'}
+                </Text>
+                {offline.playlist && <PillButton label="Open it in Spotify" ghost onPress={() => openOfflinePlaylist(offline.playlist!)} />}
+              </>
+            ) : (
+              <PillButton label="⬇ Make it playable offline" ghost full onPress={goOffline} />
+            )}
+            <StatusLine status={status} />
           </View>
 
           {/* the set list: tap a song to start there, with the hosts' talk before it */}
@@ -147,6 +192,8 @@ const styles = StyleSheet.create({
   heard: { height: 3 },
   voices: { fontFamily: fonts.sansRegular, fontSize: 13, lineHeight: 18, color: colors.muted, textAlign: 'center', marginTop: 4 },
   buttons: { gap: 10, marginTop: 20 },
+  offline: { gap: 10, marginTop: 14 },
+  offlineText: { fontFamily: fonts.sansRegular, fontSize: 13, lineHeight: 19, color: colors.muted },
   section: { fontFamily: fonts.sansBold, fontSize: 17, color: colors.text, marginTop: 28 },
   hint: { fontFamily: fonts.sansRegular, fontSize: 13, color: colors.muted, marginTop: 4, marginBottom: 12 },
   list: { ...frost, borderRadius: radius.md, paddingHorizontal: 6 },

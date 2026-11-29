@@ -515,14 +515,25 @@ export async function recentlyPlayed(afterMs = 0): Promise<{ track: Track; playe
 }
 
 /** Saves tracks as a private playlist and returns its link. */
-export async function savePlaylist(name: string, description: string, uris: string[]): Promise<string> {
+/** A new private playlist in your Spotify: its id and its link. */
+export async function createPlaylist(name: string, description: string): Promise<{ id: string; url: string }> {
   const pl = await api<{ id: string; external_urls: { spotify: string } }>('/me/playlists', {
     method: 'POST',
     body: { name, description, public: false },
   });
   if (!pl) throw new Error('Spotify did not create the playlist.');
-  await api(`/playlists/${pl.id}/items`, { method: 'POST', body: { uris } });
-  return pl.external_urls.spotify;
+  return { id: pl.id, url: pl.external_urls.spotify };
+}
+
+/** Adds songs to the end of a playlist (100 a request, Spotify's most). */
+export async function addToPlaylist(id: string, uris: string[]): Promise<void> {
+  for (let i = 0; i < uris.length; i += 100) await api(`/playlists/${id}/items`, { method: 'POST', body: { uris: uris.slice(i, i + 100) } });
+}
+
+export async function savePlaylist(name: string, description: string, uris: string[]): Promise<string> {
+  const pl = await createPlaylist(name, description);
+  await addToPlaylist(pl.id, uris);
+  return pl.url;
 }
 
 export type TopArtist = { name: string; image: string | null };
