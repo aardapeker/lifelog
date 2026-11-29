@@ -18,6 +18,7 @@ import { LinkedText } from '../../components/LinkedText';
 import { FadeIn, PressScale, TypingDots } from '../../components/motion';
 import { Chip, IconButton, PillButton } from '../../components/ui';
 import { Avatar, Bell } from '../../components/TopBar';
+import { ActionSheet } from '../../components/ActionSheet';
 import { ForYou } from '../../components/ForYou';
 import { getChatConfig, PROVIDERS, type ChatMessage } from '../../lib/chat';
 import { titleChat } from '../../lib/chatMemory';
@@ -85,6 +86,7 @@ export default function ChatScreen() {
   }, [chatId]);
   const keyboardOpen = useKeyboardVisible();
   const [composerH, setComposerH] = useState(52);
+  const [menu, setMenu] = useState(false); // ⋯ : new chat, history, roast (four round buttons squeezed the chat's name to "Chec…")
   const dockGap = keyboardOpen ? 8 : TAB_BAR_SPACE - 30 + insets.bottom; // room under the message box (the tab bar sits there)
   const under = composerH + dockGap; // how far the page reaches under the message box
   const opened = useRef<{ id: number | null; at: number } | null>(null); // what's on screen, and since when
@@ -232,7 +234,7 @@ export default function ChatScreen() {
       <View style={styles.top}>
         <Avatar size={42} />
         <View style={{ flex: 1 }}>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={styles.title} numberOfLines={2}>
             {tab === 'foryou' ? 'For you' : chatId === null ? 'New chat' : chatTitle({ title })}
           </Text>
           {tab === 'chat' && !!label && (
@@ -241,11 +243,18 @@ export default function ChatScreen() {
             </Text>
           )}
         </View>
-        {tab === 'chat' && <IconButton icon="flame-outline" label="Roast my week" onPress={() => send(ROAST_ASK)} />}
-        {tab === 'chat' && <IconButton icon="time-outline" label="Chat history" onPress={() => router.push('/chats')} />}
-        {tab === 'chat' && !isEmptyNew && <IconButton icon="create-outline" label="New chat" onPress={startNew} />}
+        {tab === 'chat' && <IconButton icon="ellipsis-horizontal" label="More" onPress={() => setMenu(true)} />}
         <Bell />
       </View>
+      <ActionSheet
+        visible={menu}
+        onClose={() => setMenu(false)}
+        actions={[
+          ...(isEmptyNew ? [] : [{ label: 'New chat', icon: 'create-outline', onPress: startNew }]),
+          { label: 'Chat history', icon: 'time-outline', onPress: () => router.push('/chats') },
+          { label: 'Roast my week', icon: 'flame-outline', onPress: () => send(ROAST_ASK) },
+        ]}
+      />
 
       {/* Chat, or what your friend made for you on its own */}
       <View style={styles.switch}>
@@ -353,7 +362,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 }, // see-through: the tabs' background (plain, or the song's colour) shows
   center: { justifyContent: 'center', paddingHorizontal: 28 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, marginBottom: 10 },
-  title: { fontFamily: fonts.display, letterSpacing: -0.4, fontSize: 24, color: colors.text },
+  title: { fontFamily: fonts.display, letterSpacing: -0.4, fontSize: 22, lineHeight: 27, color: colors.text },
   switch: { flexDirection: 'row', marginHorizontal: 20, marginBottom: 6, ...frost, borderRadius: 999, padding: 4 },
   switchItem: { flex: 1, paddingVertical: 9, borderRadius: 999, alignItems: 'center' },
   switchOn: { backgroundColor: colors.accent },
