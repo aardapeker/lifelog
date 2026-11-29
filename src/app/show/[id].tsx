@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlassArea } from '../../components/Glass';
 import Ionicons from '../../components/Icon';
-import { PressScale } from '../../components/motion';
+import { haptic, PressScale } from '../../components/motion';
 import { ago, ColourWash, duration, showName, useResumeShow, WASH_BASE } from '../../components/radioParts';
 import { IconButton, PillButton, StatusLine, type Status } from '../../components/ui';
 import { hslToRgb, toHsl } from '../../lib/color';
@@ -137,18 +137,32 @@ export default function ShowScreen() {
             <View style={styles.track}>
               <View style={[styles.heard, { width: `${Math.round((open ? h.index / Math.max(1, n) : 1) * 100)}%`, backgroundColor: skin.accent }]} />
             </View>
-            {/* the hosts' voices: one segment a talk, lit when it's voiced and on the phone */}
+            {/* the hosts' voices: one segment a talk, lit when it's voiced and on the phone. Hold it: voice only the
+                missing talks (after a slow connection), without touching the Spotify playlist */}
             {talks.length > 0 && (
-              <View style={styles.voiceBar} accessibilityLabel={`${have} of ${talks.length} talks voiced`}>
+              <Pressable
+                style={styles.voiceBar}
+                onLongPress={() => {
+                  if (missing === 0 || voicing) return;
+                  haptic.tick();
+                  voiceGaps();
+                }}
+                delayLongPress={450}
+                hitSlop={{ top: 14, bottom: 14 }}
+                accessibilityRole="button"
+                accessibilityLabel={`${have} of ${talks.length} talks voiced${missing ? '. Hold to voice the missing ones' : ''}`}
+              >
                 {talks.map((on, k) => (
                   <View key={k} style={[styles.voiceSeg, { backgroundColor: on ? skin.accent : 'rgba(255,255,255,0.14)' }]} />
                 ))}
-              </View>
+              </Pressable>
             )}
             <Text style={styles.voices}>
-              {missing === 0
-                ? '🎙️ All voices saved: plays without using the daily voice quota.'
-                : `🎙️ ${have} of ${talks.length} talks voiced. ${voiced ? 'The rest are made as it plays' : 'Playing it voices them'}, or get it ready for offline below.`}
+              {voicing
+                ? `🎙️ Voicing ${voicing.done + 1} of ${voicing.total}…`
+                : missing === 0
+                  ? '🎙️ All voices saved: plays without using the daily voice quota.'
+                  : `🎙️ ${have} of ${talks.length} talks voiced. Hold the bar to voice just the missing ones, or get it all ready for offline below.`}
             </Text>
 
           </View>
