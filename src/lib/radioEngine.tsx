@@ -10,7 +10,7 @@ import { AppState } from 'react-native';
 import type { Status } from '../components/ui';
 import { albumColors, type Palette } from './albumColors';
 import { getSetting, setSetting } from './db';
-import { bedIn, bedOut, prepareStationSounds, stopStationSounds } from './stationSounds';
+import { bedIn, bedOut, prepareStationSounds, stopStationSounds, type BreakKind } from './stationSounds';
 import { goOffAir, goOnAir, onBeat, onRemote, setOnAirLiked, setOnAirPlaying, updateOnAir, waitMs } from './onAir';
 import { buildShow, castOf, requestTalks, speakIn, type Show } from './radio';
 import { countShow } from './achievements';
@@ -79,7 +79,9 @@ const END_MARGIN_MS = 2500; // the latest a talk-over may start, and the heartbe
 // isn't cut but Spotify doesn't roll on into its own autoplay; covers Spotify's progress lag
 const STOP_BEFORE_END_MS = 700;
 const BED_DELAY_MS = 2000; // the music bed starts this long after the host does
-const NEWS_BED_DELAY_MS = 3200; // the news music's loop comes in as its opener (4.2 s, fading from 3 s) fades out
+/** A talk that's the news or an ad break has its own music under it. */
+const breakOf = (label?: string | null): BreakKind | undefined => (label === 'News' ? 'news' : label === 'Commercial' ? 'commercial' : undefined);
+const BREAK_BED_DELAY_MS = 3200; // the news's or ad's music loop comes in as its opener (4.2 s, fading from 3 s) fades out
 
 type Phase = 'pick' | 'building' | 'review' | 'onair' | 'done';
 
@@ -274,10 +276,10 @@ function useRadioEngine() {
    * music up under the voice; not at all if the talk is already over, skipped or paused by then.
    */
   const talkOver = useRef(new WeakSet<Talking>()).current;
-  const bedUnder = (t: Talking, station: string, news = false) => {
-    // the news: its own music, taking over as the opener (in the clip) fades out, and looping to the end
-    waitMs(news ? NEWS_BED_DELAY_MS : BED_DELAY_MS).then(() => {
-      if (talking.current === t && !talkOver.has(t) && live.current.speaking) bedIn(station, news);
+  const bedUnder = (t: Talking, station: string, kind?: BreakKind) => {
+    // the news and the ads: their own music, taking over as the opener (in the clip) fades out, looping to the end
+    waitMs(kind ? BREAK_BED_DELAY_MS : BED_DELAY_MS).then(() => {
+      if (talking.current === t && !talkOver.has(t) && live.current.speaking) bedIn(station, kind);
     });
   };
 
@@ -428,7 +430,7 @@ function useRadioEngine() {
       talking.current?.stop(); // never two talks at once (a new show started while the old one's hosts were on)
       const t = uri ? playClip(uri, overlap, voiceVolume(s.slots[i].facts?.gain)) : skipTalk();
       talking.current = t;
-      if (uri && !overlap) bedUnder(t, s.station.key, s.slots[i]?.label === 'News');
+      if (uri && !overlap) bedUnder(t, s.station.key, breakOf(s.slots[i]?.label));
       const finished = await t.done;
       talkOver.add(t);
       await bedOut(); // gone before the next song starts: the two never play together

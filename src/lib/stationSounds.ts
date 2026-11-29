@@ -298,7 +298,7 @@ export async function setStationSoundsOn(db: SQLiteDatabase, on: boolean): Promi
 /* ── playing them ── */
 
 const BED_VOLUME = 0.12; // well under the voice (0.16 was a bit loud, Arda said)
-const NEWS_BED_VOLUME = 0.16; // the bulletin's music sits a little higher: it's part of the news, not background
+const BREAK_BED_VOLUME = 0.16; // the news's and the ads' music sits a little higher: it's part of them, not background
 
 let bed: AudioPlayer | null = null;
 let ambience: AudioPlayer | null = null;
@@ -344,19 +344,23 @@ function fade(player: AudioPlayer, to: number, ms: number): Promise<void> {
 }
 
 /*
- * The news has its own bed: the news music (the same recording whose first seconds open the bulletin, see
- * sfxRecordings.ts), looping under the whole bulletin instead of the station's bed. It picks up where the opener
- * stops, so the music carries on rather than starting again. "News report music" (freesound_community, Pixabay),
- * its 22 s of music, cut with ffmpeg.
+ * The news and the ad breaks have their own bed: the recording whose first seconds open them (sfxRecordings.ts),
+ * looping under the whole bulletin or commercial instead of the station's bed. It picks up where the opener stops,
+ * so the music carries on rather than starting again. Cut with ffmpeg:
+ * - news-bed.mp3: "News report music" (freesound_community, Pixabay), its 22 s of music
+ * - commercial-bed.mp3: "Ukulele jingle" (freesound_community, Pixabay), its 27 s of music (the rest is silence)
  */
-const NEWS_BED = require('../../assets/sounds/news-bed.mp3');
-const NEWS_OPENER_END_S = 4.1; // where the opener (its first 4.2 s, from 1.0 s) leaves off in news-bed.mp3
+export type BreakKind = 'news' | 'commercial';
+const BREAK_BEDS: Record<BreakKind, { src: number; from: number }> = {
+  news: { src: require('../../assets/sounds/news-bed.mp3'), from: 4.1 }, // the opener: its first 4.2 s, from 1.0 s
+  commercial: { src: require('../../assets/sounds/commercial-bed.mp3'), from: 4.1 }, // the opener: its first 4.2 s
+};
 
 /**
  * The music bed fades in under the hosts (if one is picked and it's on) and loops until the talk ends (Arda: loop
- * again, Nov 24). `news`: the news music instead, loud enough to be the bulletin's music, not a whisper.
+ * again, Nov 24). `kind`: the news's or the ad break's own music instead, loud enough to be part of it.
  */
-export async function bedIn(station: string, news = false): Promise<void> {
+export async function bedIn(station: string, kind?: BreakKind): Promise<void> {
   if (!enabled) return;
   stopBed();
   if (showWeather) {
@@ -367,16 +371,17 @@ export async function bedIn(station: string, news = false): Promise<void> {
     quietly(() => a.play());
     fade(a, AMBIENCE_VOLUME, 900);
   }
-  const uri = news ? NEWS_BED : nextBed(station);
+  const own = kind ? BREAK_BEDS[kind] : null;
+  const uri = own ? own.src : nextBed(station);
   if (!uri) return;
   const player = createAudioPlayer(uri);
   bed = player;
   quietly(() => (player.loop = true)); // a long talk outlasts a 30-second preview: it starts over, as Arda prefers
   quietly(() => (player.volume = 0));
-  if (news) {
-    await player.seekTo(NEWS_OPENER_END_S).catch(() => {});
+  if (own) {
+    await player.seekTo(own.from).catch(() => {});
     quietly(() => player.play());
-    await fade(player, NEWS_BED_VOLUME, 500); // quick: it takes over from the opener as that fades
+    await fade(player, BREAK_BED_VOLUME, 500); // quick: it takes over from the opener as that fades
     return;
   }
   if (showRate !== 1) {
