@@ -1,4 +1,6 @@
 import { Inter_400Regular, Inter_400Regular_Italic, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+import { MAX_APP_WIDTH } from '../lib/appWidth';
+import { StyleSheet, View } from 'react-native';
 import { loadLateFonts } from '../lib/lateFonts';
 import { openWrite } from '../lib/write';
 import { useFonts } from 'expo-font';
@@ -130,6 +132,9 @@ export default function RootLayout() {
       <LockGate>
       <ShareHandler />
       <BackgroundSync />
+      {/* on a tablet: a centred column, a big phone in the middle (lib/appWidth) */}
+      <View style={styles.room}>
+      <View style={styles.column}>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -170,6 +175,8 @@ export default function RootLayout() {
         <Stack.Screen name="inbox" options={SHEET} />
         <Stack.Screen name="welcome" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
       </Stack>
+      </View>
+      </View>
       {/* every popup in the app (lib/dialog's showAlert) */}
       <DialogHost />
       </LockGate>
@@ -179,3 +186,8 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  room: { flex: 1, backgroundColor: colors.bg },
+  column: { flex: 1, width: '100%', maxWidth: MAX_APP_WIDTH, alignSelf: 'center' },
+});

@@ -2,7 +2,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { CoverArt } from './RemoteImage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useAppWidth } from '../../lib/appWidth';
 import Ionicons from '../../components/Icon';
 import { fansText, findArtist, norm, related, releases as artistReleases, suggest, topTracks, type DzArtist } from '../../lib/deezer';
 import { topArtists, type TopArtist } from '../../lib/spotify';
@@ -30,7 +31,7 @@ const mentions = (item: FeedItem, artist: string) => item.title.toLowerCase().in
 
 export function MusicView({ topic, items, onOpen }: { topic: Topic; items: FeedItem[]; onOpen: (item: FeedItem) => void }) {
   const db = useSQLiteContext();
-  const { width } = useWindowDimensions();
+  const width = useAppWidth(); // the column's width on a tablet, not the window's
   const [spotify, setSpotify] = useState<TopArtist[]>([]);
   const [artist, setArtist] = useState<string | null>(null);
   const [photos, setPhotos] = useState<Record<string, string>>({}); // Deezer's, for artists Spotify gave none
