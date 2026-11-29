@@ -12,6 +12,7 @@ import { colors, fonts, radius } from '../lib/theme';
 import { showAlert } from '../lib/dialog';
 import { useFirstFrame } from '../lib/perf';
 import { useSwipeToClose } from '../lib/useSwipeToClose';
+import { usePanelOpen, useWide } from '../lib/appWidth';
 
 /**
  * The show's playlist on its own page: covers, lengths, the one playing now. Tap a song to jump to it
@@ -20,6 +21,9 @@ import { useSwipeToClose } from '../lib/useSwipeToClose';
 export default function PlaylistScreen() {
   useFirstFrame('Playlist'); // Settings → Privacy → Speed
   const insets = useSafeAreaInsets();
+  const wide = useWide();
+  const panelOpen = usePanelOpen();
+  const inPanel = wide && panelOpen; // the player is open beside this page
   const { show, index, phase, palette, current, paused, hearts, banned, toggleHeart, ban, jumpTo, replay, keepLive, liveKept, save, togglePause, skip } = useRadio();
   const close = () => (router.canGoBack() ? router.back() : router.replace('/onair'));
   const swipe = useSwipeToClose(close); // swipe down to close, like the player
@@ -42,7 +46,7 @@ export default function PlaylistScreen() {
       </View>
 
       {show ? (
-        <ScrollView simultaneousWith={swipe.gesture} contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 130 }]} onScroll={swipe.onScroll} scrollEventThrottle={32}>
+        <ScrollView simultaneousWith={swipe.gesture} contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + (inPanel ? 40 : 130) }]} onScroll={swipe.onScroll} scrollEventThrottle={32}>
           {phase === 'done' && <Text style={styles.hint}>Tap a song to play the show again from there.</Text>}
           {show.slots.map((s, i) => {
             const now = i === index && phase === 'onair';
@@ -100,7 +104,8 @@ export default function PlaylistScreen() {
       )}
 
       {/* the song on air, floating on frosted glass at the bottom */}
-      {phase === 'onair' && current && (
+      {/* (not beside the player panel on a tablet: the song's right there, and the bar covered the list's end) */}
+      {phase === 'onair' && current && !inPanel && (
         <Glass blur radius={24} style={[styles.mini, { bottom: insets.bottom + 16 }]} fill="rgba(24, 23, 23, 0.9)">
           <View style={styles.miniRow}>
             {current.track.image ? <Image source={{ uri: current.track.image }} style={styles.miniCover} /> : <View style={styles.miniCover} />}
