@@ -148,17 +148,9 @@ export default function ShowScreen() {
             <Text style={styles.voices}>
               {missing === 0
                 ? '🎙️ All voices saved: plays without using the daily voice quota.'
-                : `🎙️ ${have} of ${talks.length} talks voiced. ${voiced ? 'The rest are made as it plays, ' : 'Playing it voices them, '}or voice them now.`}
+                : `🎙️ ${have} of ${talks.length} talks voiced. ${voiced ? 'The rest are made as it plays' : 'Playing it voices them'}, or get it ready for offline below.`}
             </Text>
-            {missing > 0 && (
-              <PillButton
-                label={voicing ? `Voicing ${voicing.done + 1} of ${voicing.total}…` : `🎙️ Voice the ${missing} missing ${missing === 1 ? 'talk' : 'talks'}`}
-                onPress={voiceGaps}
-                ghost
-                style={{ marginTop: 4 }}
-                disabled={!!voicing}
-              />
-            )}
+
           </View>
 
           {/* the choice */}
@@ -178,7 +170,7 @@ export default function ShowScreen() {
                   {`⬇ Ready for airplane mode: its songs are in "${OFFLINE_PLAYLIST}" in Spotify. Download that playlist once in Spotify, and new songs follow by themselves.`}
                   {missing > 0 && ` ${missing} ${missing === 1 ? 'talk still needs its' : 'talks still need their'} voice.`}
                 </Text>
-                {offline.playlist && <PillButton label="Open it in Spotify" ghost onPress={() => openOfflinePlaylist(offline.playlist!)} />}
+                {offline.playlist && <PillButton label="Open it in Spotify" ghost full onPress={() => openOfflinePlaylist(offline.playlist!)} />}
               </>
             ) : (
               <PillButton label="⬇ Make it playable offline" ghost full onPress={goOffline} />
@@ -254,7 +246,7 @@ const styles = StyleSheet.create({
   heard: { height: 3 },
   voices: { fontFamily: fonts.sansRegular, fontSize: 13, lineHeight: 18, color: colors.muted, textAlign: 'center', marginTop: 4 },
   buttons: { gap: 10, marginTop: 20 },
-  offline: { gap: 10, marginTop: 14 },
+  offline: { gap: 10, marginTop: 10 }, // the buttons above and these: one stack, one gap
   voiceBar: { alignSelf: 'stretch', flexDirection: 'row', gap: 3, marginTop: 10 },
   voiceSeg: { flex: 1, height: 5, borderRadius: 3 },
   offlineText: { fontFamily: fonts.sansRegular, fontSize: 13, lineHeight: 19, color: colors.muted },
