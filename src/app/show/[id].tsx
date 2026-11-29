@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Image, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,7 +23,7 @@ import { makeOffline, OFFLINE_PLAYLIST, offlineState, openOfflinePlaylist } from
  * whether its voices are saved, and the choice: carry on, start over, or start from any song.
  */
 export default function ShowScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, prepare } = useLocalSearchParams<{ id: string; prepare?: string }>(); // prepare: a show made 🚗 for the road
   const insets = useSafeAreaInsets();
   const { history, keepShow, forgetShow } = useRadio();
   const play = useResumeShow();
@@ -47,6 +47,15 @@ export default function ShowScreen() {
       .catch(() => {});
   }, [db, id]);
 
+  // a show made 🚗 for the road: get it ready as soon as its page opens (once)
+  const prepared = useRef(false);
+  const readyRef = useRef<(() => void) | null>(null); // set below, once the show is known
+  useEffect(() => {
+    if (prepare !== '1' || !h || prepared.current) return;
+    prepared.current = true;
+    readyRef.current?.();
+  }, [prepare, h]);
+
   if (!h)
     return (
       <View style={[styles.screen, { paddingTop: insets.top + 20, paddingHorizontal: 20 }]}>
@@ -63,17 +72,26 @@ export default function ShowScreen() {
   const talks = [...voices.values()];
   const have = talks.filter(Boolean).length;
   const missing = talks.length - have;
-  const voiceGaps = async () => {
+  /** Voices the talks that have none; true when every talk has its voice. */
+  const voiceGaps = async (): Promise<boolean> => {
     setStatus({ kind: 'idle' });
     if (!h.kept) keepShow(h.id, true); // voices of a show that isn't kept get cleared away
+    let ok = true;
     try {
       await voiceMissing(s, h.id, (done, total) => setVoicing({ done, total }));
     } catch (e) {
+      ok = false;
       setStatus({ kind: 'err', msg: e instanceof Error ? e.message : String(e) });
     }
     setVoicing(null);
     setChecked((c) => c + 1);
+    return ok;
   };
+  /** Everything for airplane mode in one go: the missing voices, then the songs into the offline playlist. */
+  const readyForRoad = async () => {
+    if (await voiceGaps()) await goOffline();
+  };
+  readyRef.current = readyForRoad;
   const cover = s.slots[Math.min(h.index, n - 1)]?.track.image ?? s.slots[0]?.track.image;
   const minutes = Math.round(s.slots.reduce((a, x) => a + (x.track.durationMs || 0), 0) / 60_000);
   const startAt = (i: number) => play(h.id, true, i);
@@ -152,8 +170,8 @@ export default function ShowScreen() {
           {/* airplane mode: the songs in a playlist Spotify downloads, the voices kept on the phone */}
           <View style={styles.offline}>
             {!offline.on && missing > 0 ? (
-              // on a plane every talk needs its voice on the phone
-              <Text style={styles.offlineText}>⬇ Once every talk has its voice, it can be made playable offline.</Text>
+              // on a plane every talk needs its voice on the phone: both in one tap
+              <PillButton label={voicing ? `Voicing ${voicing.done + 1} of ${voicing.total}…` : '⬇ Get it ready for offline (voices + songs)'} ghost full onPress={readyForRoad} disabled={!!voicing} />
             ) : offline.on ? (
               <>
                 <Text style={styles.offlineText}>

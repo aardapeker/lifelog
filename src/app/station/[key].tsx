@@ -1,8 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { openPlayer } from '../../lib/appWidth';
+import { openPlayer, WIDE } from '../../lib/appWidth';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Dimensions, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FadeIn } from '../../components/motion';
 import { StationArt } from '../../components/StationArt';
@@ -58,6 +58,18 @@ export default function StationScreen() {
     r.start();
     openPlayer('replace');
   };
+  /**
+   * 🚗 For the road: a show written and saved, not played; its page then voices every talk and puts its songs in
+   * the offline playlist, so it plays with no internet (on the servis, on a plane).
+   */
+  const forTheRoad = async () => {
+    openPlayer('replace'); // the player shows it being written (and the playlist to check, if that's on)
+    const id = await r.start(true);
+    if (!id) return;
+    const to = `/show/${id}?prepare=1` as const;
+    if (Dimensions.get('window').width >= WIDE) router.push(to);
+    else router.replace(to);
+  };
 
   if (station.key !== key) return <View style={styles.screen} />; // a frame, while the station switches
 
@@ -75,7 +87,7 @@ export default function StationScreen() {
 
       <ScrollView
         ref={scroll}
-        contentContainerStyle={[styles.content, { paddingBottom: keyboard ? 110 + keyboard : 120 + insets.bottom }]}
+        contentContainerStyle={[styles.content, { paddingBottom: keyboard ? 110 + keyboard : 186 + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
       >
         <FadeIn>
@@ -173,6 +185,7 @@ export default function StationScreen() {
       {!keyboard && (
         <View style={[styles.go, { bottom: insets.bottom + 18 }]} pointerEvents="box-none">
           <PillButton label={busy ? 'A show is already on: open it' : 'Go on air'} onPress={busy ? () => openPlayer('replace') : goOnAir} full />
+          {!busy && <PillButton label="🚗 Make one for the road (offline)" onPress={forTheRoad} ghost full />}
         </View>
       )}
     </View>
@@ -202,5 +215,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansRegular,
     fontSize: 15,
   },
-  go: { position: 'absolute', left: 20, right: 20, elevation: 12 },
+  go: { position: 'absolute', left: 20, right: 20, elevation: 12, gap: 10 },
 });

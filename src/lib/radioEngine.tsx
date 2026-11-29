@@ -688,7 +688,11 @@ function useRadioEngine() {
     setDraft(null);
   };
 
-  const start = async () => {
+  /**
+   * Writes a show and puts it on air. `later` (🚗 for the road): writes it and saves it (🔖) without playing it,
+   * and returns its id, so its voices and songs can be got ready for airplane mode (the show's page does that).
+   */
+  const start = async (later = false): Promise<string | null> => {
     setSteps([]);
     setPhase('building');
     setStatus({ kind: 'idle' });
@@ -701,6 +705,13 @@ function useRadioEngine() {
       const s = await buildShow(db, station, wish, length, step, reviewFirst ? review : undefined);
       setDraft(null);
       countShow(db, station.key).catch(() => {}); // for the radio achievements
+      if (later) {
+        // saved (its voices are kept), not played: the show's page voices it and gets its songs ready
+        const id = String(Date.now());
+        writeHistory([{ id, show: s, index: 0, savedAt: Date.now(), done: false, kept: true }, ...historyRef.current]);
+        setPhase('pick');
+        return id;
+      }
       liveId.current = String(Date.now());
       setLiveKey(liveId.current);
       writeHistory([{ id: liveId.current, show: s, index: 0, savedAt: Date.now(), done: false }, ...historyRef.current]);
@@ -726,10 +737,12 @@ function useRadioEngine() {
       poll.current = onBeat(tick); // ~every second, even while you're in Spotify
       breadcrumb('radio: first song');
       playSlot(0);
+      return liveId.current;
     } catch (e) {
       setPhase('pick');
       setDraft(null);
       if (!(e instanceof Error && e.message === 'cancelled')) fail(e); // "Back" from the playlist isn't an error
+      return null;
     }
   };
 
