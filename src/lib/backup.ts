@@ -130,6 +130,19 @@ export async function backupNow(db: SQLiteDatabase): Promise<string> {
 /** A backup file, judging by its name (Drive keeps the name we gave it). */
 export const isBackupFileName = (name?: string | null) => !!name && name.toLowerCase().endsWith('.lifelog');
 
+/**
+ * A database image as SQLite can open it in memory. Lifelog's database runs in WAL mode, and its image says so
+ * (header bytes 18 and 19 are 2); an in-memory database can't do WAL, so opening the backup failed with "unable
+ * to open database file". Setting them to 1 (the classic journal) is all it takes; the pages are the same.
+ */
+export function withoutWal(image: Uint8Array): Uint8Array {
+  if (image.length < 20 || (image[18] !== 2 && image[19] !== 2)) return image;
+  const out = image.slice();
+  out[18] = 1;
+  out[19] = 1;
+  return out;
+}
+
 /** Picks a .lifelog file, decrypts it and replaces everything in the app with its contents. */
 export async function restoreFromFile(db: SQLiteDatabase, pass: string): Promise<boolean> {
   const picked = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
@@ -158,7 +171,7 @@ export async function restoreFromUri(db: SQLiteDatabase, uri: string, pass: stri
   if (!dbBytes) throw new Error('The backup has no database inside.');
 
   // Bring an older backup up to today's schema, then write it to disk so we can ATTACH it.
-  const restored = await deserializeDatabaseAsync(dbBytes);
+  const restored = await deserializeDatabaseAsync(withoutWal(dbBytes));
   await migrate(restored);
   const upgraded = await restored.serializeAsync();
   await restored.closeAsync();
