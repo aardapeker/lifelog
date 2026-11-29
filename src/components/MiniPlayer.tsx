@@ -9,6 +9,7 @@ import { FrostedGlass, Glass, type BlurTarget } from './Glass';
 import { Marquee } from './Marquee';
 import { skinOf } from '../lib/skins';
 import { useLateFonts } from '../lib/lateFonts';
+import { displayCaps } from '../lib/songText';
 import { DitheredCover, EqBars } from './Pixels';
 import { openPlayer, usePanelOpen, useWide } from '../lib/appWidth';
 
@@ -67,7 +68,7 @@ export function MiniPlayer({ blurTarget }: { blurTarget?: BlurTarget | null } = 
 
   // the display, like a car stereo's: the station's colour, glowing on black, the song scrolling by
   const lit = skinOf(show.station.key).accent;
-  const line = `${current.track.name} · ${current.track.artist}`.toLocaleUpperCase('tr');
+  const line = displayCaps(`${current.track.name} · ${current.track.artist}`); // SİL BAŞTAN, but ROBIN SCHULZ
 
   return (
     <FadeIn from={20}>

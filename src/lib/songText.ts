@@ -154,3 +154,18 @@ export function wikiTrivia(text: string | null | undefined, n = 4): string | nul
   if (out.length > 500) out = out.slice(0, 497).replace(/\s+\S*$/, '') + '…';
   return out || null;
 }
+
+// everyday Turkish words that show up in song titles (a line with one of them is Turkish, even without ğ, ş or ı)
+const TURKISH_WORDS = new Set(
+  'bir bu şu ve ile ben sen biz siz beni seni bana sana benim senin yok var ne gibi için kadar gel git aşk aşkım sevda sevgili hayat dünya gece gün yine hep bile değil olmaz olsun canım derdim kalbim yalan yalnız bensiz sensiz cihanda'.split(' '),
+);
+
+/**
+ * Capitals for the mini player's display, in the line's own language: Turkish capitals (i → İ) only when it's
+ * Turkish: its letters (ç, ğ, ı, ö, ş, ü, İ) or an everyday Turkish word. Always Turkish made "ROBİN SCHULZ";
+ * never Turkish would make "SIL BAŞTAN".
+ */
+export function displayCaps(text: string): string {
+  const turkish = /[çÇğĞıİöÖşŞüÜ]/.test(text) || text.toLocaleLowerCase('tr').split(/[^\p{L}]+/u).some((w) => TURKISH_WORDS.has(w));
+  return text.toLocaleUpperCase(turkish ? 'tr' : 'en');
+}
