@@ -133,7 +133,7 @@ export default function ListeningScreen() {
             {/* the top five of each */}
             <View style={styles.lists}>
               <TopList title="Top songs" rows={w.songs.slice(0, 5).map((s) => ({ name: s.name, sub: s.artist, n: s.plays, image: s.image }))} />
-              <TopList title="Top artists" round rows={w.artists.slice(0, 5).map((a) => ({ name: a.name, sub: `${Math.round(a.minutes)} min`, n: a.plays, image: a.image }))} />
+              <TopList title="Top artists" round rows={w.artists.slice(0, 5).map((a) => ({ name: a.name, sub: `${a.plays} plays`, n: `${Math.round(a.minutes)} min`, image: a.image }))} />
             </View>
           </FadeIn>
         )}
@@ -235,7 +235,7 @@ function InsightCard({ x }: { x: Insight }) {
   );
 }
 
-function TopList({ title, rows, round }: { title: string; rows: { name: string; sub: string; n: number; image: string | null }[]; round?: boolean }) {
+function TopList({ title, rows, round }: { title: string; rows: { name: string; sub: string; n: number | string; image: string | null }[]; round?: boolean }) {
   return (
     <View style={styles.list}>
       <Text style={styles.listTitle}>{title}</Text>

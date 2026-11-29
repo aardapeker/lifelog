@@ -31,6 +31,8 @@ export type WeekStats = {
   insights: Insight[];
 };
 
+import { cleanTitle } from './songText';
+
 const DAY = 86_400_000;
 /** A play without its own length (Spotify's recently played says none): the song's length, else 3.5 minutes. */
 const GUESS_MS = 210_000;
@@ -54,6 +56,16 @@ export function weekLabel(start: number): string {
   return a.getMonth() === b.getMonth() ? `${m(a)} ${a.getDate()} – ${b.getDate()}` : `${m(a)} ${a.getDate()} – ${m(b)} ${b.getDate()}`;
 }
 
+/**
+ * The year a song came out, as far as its release says: none for a remaster (Spotify dates the Black Album's 2021
+ * remaster 2021, and The Unforgiven landed in "Deep in the 2020s").
+ */
+function yearOf(p: Play, meta: Map<string, SongMeta>): number | null {
+  const m = meta.get(p.trackId);
+  if (!m?.year || /remaster/i.test(`${p.name} ${m.album ?? ''}`)) return null;
+  return m.year;
+}
+
 const msOf = (p: Play, meta: Map<string, SongMeta>) => p.msPlayed ?? meta.get(p.trackId)?.durationMs ?? GUESS_MS;
 /** The local calendar day of `t`, as a day number (for counting days and runs of days). */
 const dayOf = (t: number) => Math.floor((t - new Date(t).getTimezoneOffset() * 60_000) / DAY);
@@ -61,7 +73,7 @@ const dayOf = (t: number) => Math.floor((t - new Date(t).getTimezoneOffset() * 6
 function rankSongs(plays: Play[], meta: Map<string, SongMeta>): SongRank[] {
   const by = new Map<string, SongRank>();
   for (const p of plays) {
-    const r = by.get(p.trackId) ?? { trackId: p.trackId, name: p.name, artist: p.artist, plays: 0, minutes: 0, image: meta.get(p.trackId)?.image ?? null };
+    const r = by.get(p.trackId) ?? { trackId: p.trackId, name: cleanTitle(p.name) || p.name, artist: p.artist, plays: 0, minutes: 0, image: meta.get(p.trackId)?.image ?? null };
     r.plays++;
     r.minutes += msOf(p, meta) / 60_000;
     by.set(p.trackId, r);
@@ -126,7 +138,7 @@ export function weekStats(
   // the decade you were deep in (by the songs' release years, a third of your time or more)
   const byDecade = new Map<number, { minutes: number; artists: Map<string, number>; images: Set<string> }>();
   for (const p of week) {
-    const y = meta.get(p.trackId)?.year;
+    const y = yearOf(p, meta);
     if (!y) continue;
     const d = Math.floor(y / 10) * 10;
     const e = byDecade.get(d) ?? { minutes: 0, artists: new Map(), images: new Set() };
@@ -159,7 +171,7 @@ export function weekStats(
 
   // two of your top artists from far-apart eras (their songs' typical year, 20+ years between)
   const eraOf = (a: ArtistRank) => {
-    const ys = week.filter((p) => mainArtist(p.artist).toLowerCase() === a.name.toLowerCase()).map((p) => meta.get(p.trackId)?.year).filter((y): y is number => !!y);
+    const ys = week.filter((p) => mainArtist(p.artist).toLowerCase() === a.name.toLowerCase()).map((p) => yearOf(p, meta)).filter((y): y is number => !!y);
     return ys.length ? ys.sort((x, y) => x - y)[Math.floor(ys.length / 2)] : null;
   };
   const eras = artists.slice(0, 8).map((a) => [a, eraOf(a)] as const).filter((x): x is readonly [ArtistRank, number] => x[1] !== null);
@@ -170,7 +182,7 @@ export function weekStats(
   if (combo) insights.push({ kind: 'combo', ...combo });
 
   // an artist in your top 10 you'd never played before this week
-  const fresh = artists.slice(0, 10).find((a) => !known.has(a.name.toLowerCase()) && a.plays >= 3);
+  const fresh = artists.slice(0, 10).find((a) => a.change === null && a.plays >= 3); // new to you (the badge's rule: not in the first week kept)
   if (fresh) insights.push({ kind: 'new', artist: fresh });
 
   // after midnight (the night shifts, the sleepless nights): a fifth of your plays or more

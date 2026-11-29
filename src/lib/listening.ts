@@ -1,4 +1,5 @@
 import * as DocumentPicker from 'expo-document-picker';
+import { cleanTitle } from './songText';
 import { File } from 'expo-file-system';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { strFromU8, unzipSync } from 'fflate';
@@ -211,7 +212,7 @@ export async function listeningWeeks(db: SQLiteDatabase, max = 12): Promise<{ st
   for (const r of rows) {
     const w = weekStart(r.played_at);
     const songs = weeks.get(w) ?? new Map();
-    const s = songs.get(r.track_id) ?? { name: r.name, plays: 0, image: r.image };
+    const s = songs.get(r.track_id) ?? { name: cleanTitle(r.name) || r.name, plays: 0, image: r.image };
     s.plays++;
     songs.set(r.track_id, s);
     weeks.set(w, songs);
