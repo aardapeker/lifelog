@@ -10,13 +10,22 @@ import { Marquee } from './Marquee';
 import { skinOf } from '../lib/skins';
 import { useLateFonts } from '../lib/lateFonts';
 import { DitheredCover, EqBars } from './Pixels';
+import { openPlayer, usePanelOpen, useWide } from '../lib/appWidth';
 
 export const MINI_HEIGHT = 70;
 
 /** Bottom padding for a tab screen's list: room for the tab bar, plus the docked radio when it's showing. */
 export function useBottomSpace(): number {
   const { phase, miniCollapsed } = useRadioDock();
-  return TAB_BAR_SPACE + (phase === 'onair' && !miniCollapsed ? MINI_HEIGHT : 0);
+  const inPanel = usePlayerInPanel();
+  return TAB_BAR_SPACE + (phase === 'onair' && !miniCollapsed && !inPanel ? MINI_HEIGHT : 0);
+}
+
+/** A wide screen with the player panel open: the show is right there, no mini player. */
+function usePlayerInPanel(): boolean {
+  const wide = useWide();
+  const open = usePanelOpen();
+  return wide && open;
 }
 
 /**
@@ -36,7 +45,8 @@ export function MiniPlayer({ blurTarget }: { blurTarget?: BlurTarget | null } = 
     }),
   ).current;
   useLateFonts(); // the display's font comes in a moment after start
-  if (phase !== 'onair' || !show || !current) return null;
+  const inPanel = usePlayerInPanel();
+  if (phase !== 'onair' || !show || !current || inPanel) return null;
 
   if (miniCollapsed) {
     return (
@@ -65,7 +75,7 @@ export function MiniPlayer({ blurTarget }: { blurTarget?: BlurTarget | null } = 
       {/* frosted like the tab bar under it when the page can be blurred: on plain glass the journal's text
           showed through, right behind the display's letters */}
       <Shell target={blurTarget ?? null}>
-        <Pressable style={styles.main} onPress={() => router.push('/onair')} accessibilityLabel="Open the radio">
+        <Pressable style={styles.main} onPress={() => openPlayer()} accessibilityLabel="Open the radio">
           {current.track.image ? (
             // the cover as the display's dots, in the station's colour
             <DitheredCover url={current.track.image} accent={lit} size={42} style={styles.cover} />

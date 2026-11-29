@@ -1,4 +1,5 @@
 import Ionicons from './Icon';
+import { openPlayer } from '../lib/appWidth';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Dimensions, Easing, Image, StyleSheet, View } from 'react-native';
@@ -210,7 +211,7 @@ export function useResumeShow() {
     if (opening.current) return;
     opening.current = true;
     setTimeout(() => (opening.current = false), 1500);
-    router.navigate('/onair');
+    openPlayer('navigate');
     playPast(id, fromStart, from);
   };
 }

@@ -1,6 +1,7 @@
 import { Inter_400Regular, Inter_400Regular_Italic, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
-import { MAX_APP_WIDTH } from '../lib/appWidth';
-import { StyleSheet, View } from 'react-native';
+import { MAX_MAIN, mainWidth, PANEL_WIDTH, setAppWidth, usePanelOpen, WIDE } from '../lib/appWidth';
+import { OnAirView } from './onair';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { loadLateFonts } from '../lib/lateFonts';
 import { openWrite } from '../lib/write';
 import { useFonts } from 'expo-font';
@@ -12,13 +13,13 @@ import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { DialogHost } from '../components/DialogHost';
 import { mark } from '../lib/perf';
 import { isBackupFileName } from '../lib/backup';
 import { clearCrash, lastCrash, nativeCrash } from '../lib/crashLog';
 import { showCrash } from '../lib/crashReport';
-import { RadioProvider } from '../lib/radioEngine';
+import { RadioProvider, useRadio } from '../lib/radioEngine';
 import { setPendingBackup, setPendingShare } from '../lib/share';
 import { useSQLiteContext } from 'expo-sqlite';
 import { syncBackgroundTask } from '../lib/autonomy';
@@ -132,9 +133,8 @@ export default function RootLayout() {
       <LockGate>
       <ShareHandler />
       <BackgroundSync />
-      {/* on a tablet: a centred column, a big phone in the middle (lib/appWidth) */}
-      <View style={styles.room}>
-      <View style={styles.column}>
+      {/* a landscape tablet: the app, and the player as a panel on the right while a show is on (lib/appWidth) */}
+      <Shell>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -175,8 +175,7 @@ export default function RootLayout() {
         <Stack.Screen name="inbox" options={SHEET} />
         <Stack.Screen name="welcome" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
       </Stack>
-      </View>
-      </View>
+      </Shell>
       {/* every popup in the app (lib/dialog's showAlert) */}
       <DialogHost />
       </LockGate>
@@ -187,7 +186,31 @@ export default function RootLayout() {
   );
 }
 
+/**
+ * Spotify on a tablet: on a wide screen, while a show is on, the On Air player is a panel on the right and the app
+ * keeps the rest. Otherwise the app is up to MAX_MAIN wide, in the middle (its pages are laid out for a phone).
+ */
+function Shell({ children }: { children: ReactNode }) {
+  const { width } = useWindowDimensions();
+  const { phase } = useRadio();
+  const open = usePanelOpen();
+  const panel = width >= WIDE && open && phase !== 'pick';
+  const main = mainWidth(width, panel);
+  useEffect(() => setAppWidth(main), [main]);
+  return (
+    <View style={styles.room}>
+      <View style={[styles.main, !panel && { maxWidth: MAX_MAIN }]}>{children}</View>
+      {panel && (
+        <View style={styles.panel}>
+          <OnAirView panel />
+        </View>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  room: { flex: 1, backgroundColor: colors.bg },
-  column: { flex: 1, width: '100%', maxWidth: MAX_APP_WIDTH, alignSelf: 'center' },
+  room: { flex: 1, flexDirection: 'row', justifyContent: 'center', backgroundColor: colors.bg },
+  main: { flex: 1 },
+  panel: { width: PANEL_WIDTH, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: 'rgba(255,255,255,0.12)' },
 });

@@ -1,4 +1,5 @@
 import Ionicons from '../../components/Icon';
+import { openPlayer, useAppWidth } from '../../lib/appWidth';
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { fillListeningWeek, listeningWeek } from '../../lib/listening';
@@ -39,6 +40,10 @@ export default function RadioHome() {
   useFocusEffect(useCallback(() => { loadHistory(); }, [loadHistory])); // Settings may have changed how long shows are kept
   // this week's listening, for the card that opens the stats (from what's saved: no network)
   const db = useSQLiteContext();
+  // the station tiles: 2 a row on a phone, 3 or 4 on a tablet (like Spotify's grids)
+  const pageW = useAppWidth() - 40;
+  const cols = pageW >= 820 ? 4 : pageW >= 560 ? 3 : 2;
+  const cell = Math.floor((pageW - GRID_GAP * (cols - 1)) / cols);
   const [week, setWeek] = useState<WeekStats | null>(null);
   // the week's numbers: now, then again once the songs' lengths are looked up (until then a song counts as
   // 3.5 minutes, so the card said 814 while the page said 818), and again after each song
@@ -84,7 +89,7 @@ export default function RadioHome() {
             {/* the show in progress, one tap away */}
             {live && (
               <FadeIn>
-                <PressScale style={styles.now} scaleTo={0.98} onPress={() => router.push('/onair')} accessibilityLabel="Open the show">
+                <PressScale style={styles.now} scaleTo={0.98} onPress={() => openPlayer()} accessibilityLabel="Open the show">
                   {phase === 'onair' && current?.track.image ? (
                     <Image source={{ uri: current.track.image }} style={styles.nowCover} />
                   ) : (
@@ -147,7 +152,7 @@ export default function RadioHome() {
             {tab === 'stations' ? (
               <View style={styles.grid}>
                 {STATIONS.map((st, i) => (
-                  <FadeIn key={st.key} delay={stagger(i, 50)} style={styles.cell}>
+                  <FadeIn key={st.key} delay={stagger(i, 50)} style={{ width: cell }}>
                     <PressScale scaleTo={0.96} onPress={() => router.push(`/station/${st.key}`)} accessibilityLabel={`${st.name} ${st.freq}`}>
                       <StationArt station={st} size={30} label="freq" style={styles.tile} />
                       <Text style={styles.tileName} numberOfLines={1}>
@@ -233,13 +238,14 @@ export default function RadioHome() {
   );
 }
 
+const GRID_GAP = 14; // between the station tiles
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: 20 },
   title: { fontFamily: fonts.display, letterSpacing: -0.4, fontSize: 34, color: colors.text },
   tabs: { flexDirection: 'row', gap: 8, marginBottom: 16 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 22 },
-  cell: { width: '48.2%' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: GRID_GAP, rowGap: 22 },
   tile: { aspectRatio: 1.45 },
   tileName: { fontFamily: fonts.sans, fontSize: 15, color: colors.text, marginTop: 10, marginLeft: 2 },
   tileLine: { fontFamily: fonts.sansRegular, fontSize: 12, lineHeight: 16, color: colors.muted, marginTop: 2, marginLeft: 2 },

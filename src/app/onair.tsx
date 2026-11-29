@@ -28,13 +28,27 @@ import { stopPreview, usePreview } from '../radar/components/Preview';
 import { colors, fonts, radius } from '../lib/theme';
 import { useFirstFrame } from '../lib/perf';
 import { useSwipeToClose } from '../lib/useSwipeToClose';
+import { setPanelOpen, useWide } from '../lib/appWidth';
 
 /**
  * The show, full screen: while it's being made (the live steps, then your playlist check), and on air
  * as a music player: the cover glowing, the song, the controls, and what the hosts are saying.
  * The playlist has its own page (top right).
  */
+/** The player's page. On a wide screen the player is the side panel instead: this page just steps aside. */
 export default function OnAirScreen() {
+  const wide = useWide();
+  useEffect(() => {
+    if (!wide) return;
+    setPanelOpen(true);
+    if (router.canGoBack()) router.back();
+    else router.replace('/radio');
+  }, [wide]);
+  return wide ? null : <OnAirView />;
+}
+
+/** The player: a page on a phone, or (`panel`) the panel on the right of a tablet, beside the app. */
+export function OnAirView({ panel = false }: { panel?: boolean }) {
   useFirstFrame('Player'); // Settings → Privacy → Speed
   const insets = useSafeAreaInsets();
   const r = useRadio();
@@ -54,7 +68,8 @@ export default function OnAirScreen() {
   useEffect(() => {
     if (phase === 'onair') breadcrumb('radio: player drawn');
   }, [phase]);
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/radio'));
+  // the panel just folds away (the show goes on, in the mini player)
+  const close = () => (panel ? setPanelOpen(false) : router.canGoBack() ? router.back() : router.replace('/radio'));
   const [talkOpen, setTalkOpen] = useState(true);
   /** ⋯ : the show's less frequent actions (a bottom sheet: Android's alert drops a 4th button and traps you). */
   const [menu, setMenu] = useState(false);
@@ -63,7 +78,7 @@ export default function OnAirScreen() {
   const [dragging, setDragging] = useState(false); // a playlist row is held: the page stops scrolling
   const more = () => setMenu(true);
   // swipe down to close, like a music app's player (not while a playlist row is held)
-  const swipe = useSwipeToClose(close, () => dragging);
+  const swipe = useSwipeToClose(close, () => panel || dragging); // a panel doesn't swipe away
   // the song picker: "add" on the review list, "request" during the show
   const [picking, setPicking] = useState<'add' | 'request' | null>(null);
   const actions: SheetAction[] = [
@@ -383,7 +398,7 @@ export default function OnAirScreen() {
           scrolls under it, it turns into frosted glass (like the other pages' top bars) */}
       <View style={[styles.bar, { paddingTop: insets.top + 8 }]}>
         {scrolled && <FrostedGlass target={blur} style={StyleSheet.absoluteFill} />}
-        <IconButton icon="chevron-down" label="Close" onPress={close} />
+        <IconButton icon={panel ? 'chevron-forward' : 'chevron-down'} label={panel ? 'Hide the player' : 'Close'} onPress={close} />
         <View style={styles.barMid}>
           <View style={styles.onAir}>
             {phase === 'onair' && !paused && <Pulse style={[styles.dot, { backgroundColor: skin.air }]} />}

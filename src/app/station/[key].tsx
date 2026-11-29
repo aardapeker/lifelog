@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { openPlayer } from '../../lib/appWidth';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
@@ -55,7 +56,7 @@ export default function StationScreen() {
   const busy = phase === 'building' || phase === 'review' || phase === 'onair';
   const goOnAir = () => {
     r.start();
-    router.replace('/onair');
+    openPlayer('replace');
   };
 
   if (station.key !== key) return <View style={styles.screen} />; // a frame, while the station switches
@@ -171,7 +172,7 @@ export default function StationScreen() {
       {/* always in reach: floats at the bottom */}
       {!keyboard && (
         <View style={[styles.go, { bottom: insets.bottom + 18 }]} pointerEvents="box-none">
-          <PillButton label={busy ? 'A show is already on: open it' : 'Go on air'} onPress={busy ? () => router.replace('/onair') : goOnAir} full />
+          <PillButton label={busy ? 'A show is already on: open it' : 'Go on air'} onPress={busy ? () => openPlayer('replace') : goOnAir} full />
         </View>
       )}
     </View>
