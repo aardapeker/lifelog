@@ -162,7 +162,7 @@ type ApiTrack = {
   name: string;
   duration_ms: number;
   artists: { name: string }[];
-  album?: { images?: { url: string }[] };
+  album?: { name?: string; release_date?: string; images?: { url: string; width?: number }[] };
   /** only with ?market=…: false when the song can't be played in your country (Spotify shows it, but won't play it) */
   is_playable?: boolean;
 };
@@ -253,6 +253,45 @@ export async function searchTracks(query: string): Promise<Track[]> {
 export async function getTrack(id: string): Promise<Track | null> {
   const t = await api<ApiTrack>(`/tracks/${encodeURIComponent(id)}?${await marketParam()}`);
   return t ? toTrack(t) : null;
+}
+
+export type TrackDetails = { id: string; durationMs: number | null; image: string | null; album: string | null; year: number | null };
+
+/**
+ * Length, cover, album and year of these songs (the listening stats). Asks for 50 at a time; if Spotify refuses
+ * that (development-mode apps lose endpoints now and then), one by one. Missing songs are left out.
+ */
+export async function trackDetails(ids: string[]): Promise<TrackDetails[]> {
+  const of = (t: ApiTrack): TrackDetails => {
+    const imgs = [...(t.album?.images ?? [])].sort((x, y) => (x.width ?? 0) - (y.width ?? 0));
+    const year = Number(t.album?.release_date?.slice(0, 4));
+    return {
+      id: t.id,
+      durationMs: t.duration_ms ?? null,
+      image: imgs.find((i) => (i.width ?? 0) >= 280)?.url ?? imgs.at(-1)?.url ?? null,
+      album: t.album?.name ?? null,
+      year: Number.isInteger(year) && year > 1900 ? year : null,
+    };
+  };
+  const out: TrackDetails[] = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const part = ids.slice(i, i + 50);
+    let batch: { tracks?: (ApiTrack | null)[] } | null = null;
+    try {
+      batch = await api<{ tracks?: (ApiTrack | null)[] }>(`/tracks?ids=${part.map(encodeURIComponent).join(',')}`);
+    } catch {}
+    if (batch?.tracks) {
+      for (const t of batch.tracks) if (t) out.push(of(t));
+      continue;
+    }
+    for (const id of part) {
+      try {
+        const t = await api<ApiTrack>(`/tracks/${encodeURIComponent(id)}`);
+        if (t) out.push(of(t));
+      } catch {}
+    }
+  }
+  return out;
 }
 
 /** Can this song be played in your country? null when Spotify couldn't be asked. */

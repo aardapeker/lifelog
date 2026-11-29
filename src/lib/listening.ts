@@ -4,7 +4,9 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { strFromU8, unzipSync } from 'fflate';
 import { getSetting, setSetting } from './db';
 import { isAudioHistory, parseHistory, slotOf, type Listen, type SongHistory } from './listenText';
-import { recentlyPlayed, spotifyConnected } from './spotify';
+import { recentlyPlayed, spotifyConnected, trackDetails } from './spotify';
+import { findArtist } from './deezer';
+import { mainArtist, weekStart, weekStats, type Play, type SongMeta, type WeekStats } from './listenWeek';
 
 /*
  * Your listening history, kept by Lifelog: Spotify's API only remembers your last 50 plays and no
@@ -123,4 +125,101 @@ export async function artistStats(db: SQLiteDatabase, artists: string[]): Promis
       return i < 0 ? null : { artist, plays: rows[i].n, rank: i + 1 };
     })
     .filter((x): x is { artist: string; plays: number; rank: number } => !!x && x.plays >= 5);
+}
+
+/* ── the weekly listening stats (the Listening page) ── */
+
+type Row = { track_id: string; name: string; artist: string; played_at: number; ms_played: number | null };
+const toPlay = (r: Row): Play => ({ trackId: r.track_id, name: r.name, artist: r.artist, playedAt: r.played_at, msPlayed: r.ms_played });
+const playsBetween = async (db: SQLiteDatabase, from: number, to: number) =>
+  (await db.getAllAsync<Row>('SELECT track_id, name, artist, played_at, ms_played FROM listens WHERE played_at >= ? AND played_at < ? ORDER BY played_at', from, to)).map(toPlay);
+
+/** What's kept about these songs and artists (lengths, covers, years; photos). */
+async function knownMeta(db: SQLiteDatabase, trackIds: string[], artists: string[]) {
+  const meta = new Map<string, SongMeta>();
+  for (let i = 0; i < trackIds.length; i += 500) {
+    const part = trackIds.slice(i, i + 500);
+    const rows = await db.getAllAsync<{ track_id: string; duration_ms: number | null; image: string | null; album: string | null; year: number | null }>(
+      `SELECT * FROM track_meta WHERE track_id IN (${part.map(() => '?').join(',')})`,
+      ...part,
+    );
+    for (const r of rows) meta.set(r.track_id, { durationMs: r.duration_ms, image: r.image, album: r.album, year: r.year });
+  }
+  const photos = new Map<string, string | null>();
+  if (artists.length) {
+    const rows = await db.getAllAsync<{ artist: string; image: string | null }>(
+      `SELECT * FROM artist_meta WHERE artist IN (${artists.map(() => '?').join(',')})`,
+      ...artists,
+    );
+    for (const r of rows) photos.set(r.artist, r.image);
+  }
+  return { meta, photos };
+}
+
+/** A week's stats (Monday `start`), from what's already known: quick, no network. */
+export async function listeningWeek(db: SQLiteDatabase, start: number): Promise<WeekStats> {
+  const week = await playsBetween(db, start, start + 7 * 86_400_000);
+  const before = await playsBetween(db, start - 7 * 86_400_000, start);
+  const knownRows = await db.getAllAsync<{ a: string }>(
+    `SELECT DISTINCT lower(trim(CASE WHEN instr(artist, ',') > 0 THEN substr(artist, 1, instr(artist, ',') - 1) ELSE artist END)) AS a
+     FROM listens WHERE played_at < ?`,
+    start,
+  );
+  const ids = [...new Set([...week, ...before].map((p) => p.trackId))];
+  const names = [...new Set(week.map((p) => mainArtist(p.artist).toLowerCase()))];
+  const { meta, photos } = await knownMeta(db, ids, names);
+  return weekStats(start, week, before, new Set(knownRows.map((r) => r.a)), meta, photos);
+}
+
+/**
+ * Looks up what's missing for a week (each song's length, cover and year on Spotify; the top artists' photos on
+ * Deezer) and keeps it. True when something new was found (the stats are worth working out again).
+ */
+export async function fillListeningWeek(db: SQLiteDatabase, start: number): Promise<boolean> {
+  const week = await playsBetween(db, start, start + 7 * 86_400_000);
+  const ids = [...new Set(week.map((p) => p.trackId))];
+  const names = [...new Set(week.map((p) => mainArtist(p.artist)))];
+  const { meta, photos } = await knownMeta(db, ids, names.map((n) => n.toLowerCase()));
+  let found = false;
+  const missing = ids.filter((id) => !meta.has(id));
+  if (missing.length && (await spotifyConnected())) {
+    const got = await trackDetails(missing);
+    await db.withTransactionAsync(async () => {
+      for (const t of got)
+        await db.runAsync('INSERT OR REPLACE INTO track_meta (track_id, duration_ms, image, album, year) VALUES (?, ?, ?, ?, ?)', t.id, t.durationMs, t.image, t.album, t.year);
+    });
+    found ||= got.length > 0;
+  }
+  // photos for the artists that show (the top ten); a miss is kept too, so it isn't asked again every time
+  const top = weekStats(start, week, [], new Set(), meta, photos).artists.slice(0, 10);
+  for (const a of top.filter((x) => !photos.has(x.name.toLowerCase()))) {
+    const hit = await findArtist(a.name).catch(() => null);
+    await db.runAsync('INSERT OR REPLACE INTO artist_meta (artist, image) VALUES (?, ?)', a.name.toLowerCase(), hit?.picture ?? null);
+    found ||= !!hit?.picture;
+  }
+  return found;
+}
+
+/** The weeks with plays, newest first (up to `max`), with each one's top song: the Past weeks list. */
+export async function listeningWeeks(db: SQLiteDatabase, max = 12): Promise<{ start: number; plays: number; top: { name: string; plays: number; image: string | null } | null }[]> {
+  const since = weekStart(Date.now()) - (max - 1) * 7 * 86_400_000;
+  const rows = await db.getAllAsync<{ track_id: string; name: string; played_at: number; image: string | null }>(
+    'SELECT l.track_id, l.name, l.played_at, m.image FROM listens l LEFT JOIN track_meta m ON m.track_id = l.track_id WHERE l.played_at >= ?',
+    since,
+  );
+  const weeks = new Map<number, Map<string, { name: string; plays: number; image: string | null }>>();
+  for (const r of rows) {
+    const w = weekStart(r.played_at);
+    const songs = weeks.get(w) ?? new Map();
+    const s = songs.get(r.track_id) ?? { name: r.name, plays: 0, image: r.image };
+    s.plays++;
+    songs.set(r.track_id, s);
+    weeks.set(w, songs);
+  }
+  return [...weeks]
+    .sort((a, b) => b[0] - a[0])
+    .map(([start, songs]) => {
+      const list = [...songs.values()];
+      return { start, plays: list.reduce((n, s) => n + s.plays, 0), top: list.sort((a, b) => b.plays - a.plays)[0] ?? null };
+    });
 }

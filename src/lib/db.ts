@@ -325,6 +325,21 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX IF NOT EXISTS studio_versions_project ON studio_versions (project_id, id);
   `,
+  // v15: what the listening stats need to know about a song or an artist beyond the play itself (Spotify's plays
+  // carry no length, cover or year; artists no photo), looked up once and kept
+  `
+  CREATE TABLE IF NOT EXISTS track_meta (
+    track_id    TEXT PRIMARY KEY,
+    duration_ms INTEGER,
+    image       TEXT,
+    album       TEXT,
+    year        INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS artist_meta (
+    artist TEXT PRIMARY KEY, -- lower case, the first credited artist
+    image  TEXT
+  );
+  `,
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {

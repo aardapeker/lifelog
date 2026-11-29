@@ -1,5 +1,8 @@
 import Ionicons from '../../components/Icon';
 import { router, useFocusEffect } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { listeningWeek } from '../../lib/listening';
+import { weekStart, type WeekStats } from '../../lib/listenWeek';
 import { useCallback, useState } from 'react';
 import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,6 +37,10 @@ export default function RadioHome() {
   // each station's last show, for the line under its tile ("Last show 2 h ago")
   const lastOf = (key: string) => history.filter((h) => h.show.station.key === key).reduce<number | null>((a, h) => Math.max(a ?? 0, h.savedAt), null);
   useFocusEffect(useCallback(() => { loadHistory(); }, [loadHistory])); // Settings may have changed how long shows are kept
+  // this week's listening, for the card that opens the stats (from what's saved: no network)
+  const db = useSQLiteContext();
+  const [week, setWeek] = useState<WeekStats | null>(null);
+  useFocusEffect(useCallback(() => { listeningWeek(db, weekStart(Date.now())).then(setWeek).catch(() => {}); }, [db]));
 
   const live = phase === 'building' || phase === 'review' || phase === 'onair';
   const resume = useResumeShow();
@@ -102,6 +109,21 @@ export default function RadioHome() {
                   )}
                 </PressScale>
               </FadeIn>
+            )}
+
+            {/* your listening this week: opens the weekly stats */}
+            {week && week.plays > 0 && (
+              <PressScale style={styles.listen} scaleTo={0.98} onPress={() => router.push('/listening')} accessibilityLabel="Your listening this week">
+                {week.songs[0]?.image ? <Image source={{ uri: week.songs[0].image }} style={styles.listenCover} /> : <View style={styles.listenCover} />}
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={styles.nowSmall}>Your listening this week</Text>
+                  <Text style={styles.listenBig}>{week.minutes.toLocaleString('en-US')} minutes</Text>
+                  <Text style={styles.nowArtist} numberOfLines={1}>
+                    Top song: {week.songs[0]?.name}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+              </PressScale>
             )}
 
             <View style={styles.tabs}>
@@ -229,6 +251,9 @@ const styles = StyleSheet.create({
   nowSmall: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted },
   nowName: { fontFamily: fonts.sans, fontSize: 16, color: colors.text, marginTop: 2 },
   nowArtist: { fontFamily: fonts.sansRegular, fontSize: 13, color: colors.muted, marginTop: 1 },
+  listen: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: radius.md, ...frost, marginBottom: 14 },
+  listenCover: { width: 56, height: 56, borderRadius: 10, backgroundColor: colors.raised },
+  listenBig: { fontFamily: fonts.display, fontSize: 20, color: colors.text },
   past: { padding: 14, gap: 12, borderRadius: radius.md, ...frost, marginBottom: 10 }, // glass, like Life's cards
   pastTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   pastCover: { width: 76, height: 76, borderRadius: 12, backgroundColor: colors.raised },
