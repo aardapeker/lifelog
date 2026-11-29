@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { Show } from '../lib/radio';
 import { clock, plain, promptAt, speakersOf, tapeTimes, verseOf, type Skin } from '../lib/skins';
+import { PixelMascot } from './Pixels';
 import type { SpokenLine } from '../lib/tts';
 import Ionicons from './Icon';
 
@@ -158,8 +159,12 @@ export function Booth({
   speaking,
   talkAt,
   showNames,
+  station,
+  playing,
 }: {
   skin: Skin;
+  station: string; // the station's key: its pixel mascot
+  playing: boolean; // the show isn't paused: the mascot moves
   talk: SpokenLine[];
   label: string | null;
   speaking: boolean;
@@ -197,6 +202,7 @@ export function Booth({
         </View>
         {speaking && <Meter skin={skin} />}
         <OnAirLight skin={skin} lit={speaking} />
+        <PixelMascot stationKey={station} skin={skin} playing={playing} talking={speaking} size={30} />
       </View>
       {tag && <Text style={[styles.tag, { color: skin.accent, fontFamily: skin.titleFont, letterSpacing: skin.titleSpacing }]}>{titled(skin, tag)}</Text>}
       <Text style={[styles.prompt, { fontFamily: skin.promptFont, fontSize: skin.promptSize, lineHeight: Math.round(skin.promptSize * 1.5) }]}>

@@ -9,6 +9,7 @@ import { Glass } from './Glass';
 import { Marquee } from './Marquee';
 import { skinOf } from '../lib/skins';
 import { useLateFonts } from '../lib/lateFonts';
+import { DitheredCover, EqBars } from './Pixels';
 
 export const MINI_HEIGHT = 70;
 
@@ -64,7 +65,8 @@ export function MiniPlayer() {
       <Glass radius={radius.md} style={styles.bar}>
         <Pressable style={styles.main} onPress={() => router.push('/onair')} accessibilityLabel="Open the radio">
           {current.track.image ? (
-            <Image source={{ uri: current.track.image }} style={styles.cover} />
+            // the cover as the display's dots, in the station's colour
+            <DitheredCover url={current.track.image} accent={lit} size={42} style={styles.cover} />
           ) : (
             <View style={[styles.cover, styles.coverEmpty]}>
               <Text>{show.station.emoji}</Text>
@@ -74,6 +76,7 @@ export function MiniPlayer() {
             <Marquee key={line} text={line} style={[styles.lcdText, { color: lit, textShadowColor: lit }]} />
             <View style={styles.lcdRow}>
               <Text style={[styles.lcdSmall, { color: lit }]}>FM {show.station.freq}</Text>
+              <EqBars color={lit} playing={!paused} talking={speaking} />
               {speaking && <Text style={[styles.lcdSmall, styles.lcdMic, { color: lit, borderColor: lit }]}>MIC</Text>}
               <Text style={[styles.lcdSmall, { color: lit }]}>
                 {index + 1}/{show.slots.length}

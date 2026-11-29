@@ -90,7 +90,7 @@ export default function OnAirScreen() {
       <>
         {/* the booth: who's on the mic, the ON AIR light, the talk as a teleprompter (the pill folds it) */}
         {talkOpen && onMic.talk.length > 0 && (
-          <Booth skin={skin} talk={onMic.talk} label={onMic.label} speaking={speaking} talkAt={r.talkAt} showNames={!!show.station.sidekick || !!show.guest || !!show.regular} />
+          <Booth skin={skin} talk={onMic.talk} label={onMic.label} speaking={speaking} talkAt={r.talkAt} showNames={!!show.station.sidekick || !!show.guest || !!show.regular} station={show.station.key} playing={phase === 'onair' && !paused} />
         )}
         {/* the whole show as a cassette strip: tap a song to play it, a talk marker to hear it again */}
         <ShowTape skin={skin} show={show} index={r.index} progress={progress} speaking={speaking} onJump={phase === 'onair' ? r.jumpTo : undefined} />
