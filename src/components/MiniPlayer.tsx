@@ -112,8 +112,9 @@ const styles = StyleSheet.create({
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   cover: { width: 42, height: 42, borderRadius: 10 },
   coverEmpty: { backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
-  // the car-stereo display: a dark window, a dot-matrix font, the letters glowing in the station's colour
-  lcd: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.55)', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.07)', paddingHorizontal: 8, paddingVertical: 2 },
+  // the car-stereo display: a dot-matrix font, the letters glowing in the station's colour, straight on the
+  // player's glass (a dark window behind them looked like sunglasses on the glass, Arda said)
+  lcd: { flex: 1 },
   lcdText: { fontFamily: 'VT323_400Regular', fontSize: 21, lineHeight: 22, textShadowRadius: 8, textShadowOffset: { width: 0, height: 0 } },
   lcdRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
   lcdSmall: { fontFamily: 'VT323_400Regular', fontSize: 15, lineHeight: 15, opacity: 0.7 },
