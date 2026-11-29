@@ -200,7 +200,9 @@ export function StationArt({
             numberOfLines={1}
             adjustsFontSizeToFit
             style={[
-              { fontFamily: l.font, fontSize: size, lineHeight: size * 1.05 },
+              // paddingRight: room for an italic letter's lean (and the letter spacing): Android measured "NEON"
+              // without it and the last N fell off the 4-a-row tablet tiles
+              { fontFamily: l.font, fontSize: size, lineHeight: size * 1.05, paddingRight: size * 0.14 },
               l.logoStyle,
               l.glow ? { textShadowColor: l.glow, textShadowRadius: size * 0.45, textShadowOffset: { width: 0, height: 0 } } : null,
             ]}
