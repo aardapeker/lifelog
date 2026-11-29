@@ -1,5 +1,5 @@
 import { Inter_400Regular, Inter_400Regular_Italic, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
-import { MAX_MAIN, mainWidth, PANEL_WIDTH, setAppWidth, usePanelOpen, WIDE } from '../lib/appWidth';
+import { mainWidth, PANEL_WIDTH, setAppWidth, usePanelOpen, WIDE } from '../lib/appWidth';
 import { OnAirView } from './onair';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { loadLateFonts } from '../lib/lateFonts';
@@ -188,7 +188,7 @@ export default function RootLayout() {
 
 /**
  * Spotify on a tablet: on a wide screen, while a show is on, the On Air player is a panel on the right and the app
- * keeps the rest. Otherwise the app is up to MAX_MAIN wide, in the middle (its pages are laid out for a phone).
+ * keeps the rest. Otherwise the app fills the screen.
  */
 function Shell({ children }: { children: ReactNode }) {
   const { width } = useWindowDimensions();
@@ -199,7 +199,7 @@ function Shell({ children }: { children: ReactNode }) {
   useEffect(() => setAppWidth(main), [main]);
   return (
     <View style={styles.room}>
-      <View style={[styles.main, !panel && { maxWidth: MAX_MAIN }]}>{children}</View>
+      <View style={styles.main}>{children}</View>
       {panel && (
         <View style={styles.panel}>
           <OnAirView panel />
@@ -210,7 +210,7 @@ function Shell({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  room: { flex: 1, flexDirection: 'row', justifyContent: 'center', backgroundColor: colors.bg },
+  room: { flex: 1, flexDirection: 'row', backgroundColor: colors.bg },
   main: { flex: 1 },
   panel: { width: PANEL_WIDTH, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: 'rgba(255,255,255,0.12)' },
 });

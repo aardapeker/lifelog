@@ -4,17 +4,15 @@ import { Dimensions, useWindowDimensions } from 'react-native';
 
 /*
  * Lifelog on a tablet, Spotify-style. On a wide screen (a landscape tablet) the On Air player sits as a panel on
- * the right while a show is on, and the app keeps the rest; with no show, the app gets the middle of the screen,
- * up to MAX_MAIN wide (every page is laid out for a phone: stretched across 1,300 points, lines ran on forever).
- * A phone, or a tablet held upright, is the usual single screen.
+ * the right while a show is on, and the app keeps the rest; otherwise the app fills the screen, like Spotify (a
+ * 1,000-wide limit left dark strips on both sides, Arda said). A phone, or a tablet held upright, is the usual
+ * single screen.
  */
 
 /** From this window width on, the player can be a side panel. */
 export const WIDE = 900;
 /** The player panel's width. */
 export const PANEL_WIDTH = 420;
-/** The app's widest without the panel. */
-export const MAX_MAIN = 1000;
 
 const isWide = (width: number) => width >= WIDE;
 export const useWide = () => isWide(useWindowDimensions().width);
@@ -36,13 +34,13 @@ export const usePanelOpen = () =>
     () => panelOpen,
   );
 
-/** The width the app's pages get: the window's, less the panel when it's showing, up to MAX_MAIN. */
+/** The width the app's pages get: the window's, less the panel when it's showing. */
 export function mainWidth(window: number, panel: boolean): number {
-  return panel && isWide(window) ? window - PANEL_WIDTH : Math.min(window, MAX_MAIN);
+  return panel && isWide(window) ? window - PANEL_WIDTH : window;
 }
 
 /** The width the pages get (set by the root layout). Use it instead of the window's width. */
-let current = Math.min(Dimensions.get('window').width, MAX_MAIN);
+let current = Dimensions.get('window').width;
 const widthListeners = new Set<() => void>();
 export function setAppWidth(w: number) {
   if (w === current) return;
