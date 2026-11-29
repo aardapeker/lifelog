@@ -53,7 +53,8 @@ export function ActionSheet({ visible, title, actions, onClose }: { visible: boo
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, paddingHorizontal: 12, paddingTop: 10 },
+  // as wide as a phone's, centred on a tablet (across 2,000 px it was one long stripe)
+  sheet: { width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, paddingHorizontal: 12, paddingTop: 10 },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.line, marginBottom: 10 },
   title: { fontFamily: fonts.sans, fontSize: 14, color: colors.muted, textAlign: 'center', paddingHorizontal: 12, marginBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 14, paddingVertical: 15, borderRadius: radius.sm },

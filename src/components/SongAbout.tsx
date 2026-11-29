@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   photo: { width: 72, height: 72, borderRadius: 36 },
   name: { fontFamily: fonts.sansBold, fontSize: 18, color: colors.text },
   genres: { fontFamily: fonts.sansRegular, fontSize: 13, color: colors.text, opacity: 0.8 },
-  bio: { fontFamily: fonts.serif, fontSize: 15, lineHeight: 24, color: colors.text, opacity: 0.9, textAlign: 'justify' },
+  bio: { fontFamily: fonts.serif, fontSize: 15, lineHeight: 24, color: colors.text, opacity: 0.9 }, // not justified: in a narrow column it left holes between words
   link: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.text },
   credit: { fontFamily: fonts.sansRegular, fontSize: 11, color: colors.muted },
 });

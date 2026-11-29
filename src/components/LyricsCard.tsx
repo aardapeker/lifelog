@@ -246,7 +246,8 @@ function FullLyrics({
         </View>
         <View style={{ width: 28 }} />
       </View>
-      <View style={{ flex: 1, paddingHorizontal: 24 }} onLayout={(e) => setH(e.nativeEvent.layout.height)}>
+      {/* a column in the middle on a tablet, like Spotify's lyrics (they hugged the left edge of a 2,000 px screen) */}
+      <View style={[styles.fullBody, { paddingHorizontal: 24 }]} onLayout={(e) => setH(e.nativeEvent.layout.height)}>
         <Lines lines={lines} at={at} tint={t.line} height={h} fade={t.bottom} fadeTop={t.top} onSeek={onLine} big scrollable />
       </View>
       <View style={[styles.fullFoot, { paddingBottom: insets.bottom + 16 }]}>
@@ -276,6 +277,7 @@ const styles = StyleSheet.create({
   fullArtist: { fontFamily: fonts.sansRegular, fontSize: 14, color: colors.text, opacity: 0.85 },
   bigLine: { fontFamily: fonts.sansBold, fontSize: 25, lineHeight: 33 },
   bigNow: { fontSize: 29, lineHeight: 37 },
-  fullFoot: { paddingHorizontal: 24, gap: 14, alignItems: 'center' },
+  fullFoot: { paddingHorizontal: 24, gap: 14, alignItems: 'center', width: '100%', maxWidth: 760, alignSelf: 'center' },
+  fullBody: { flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' },
   play: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' },
 });
