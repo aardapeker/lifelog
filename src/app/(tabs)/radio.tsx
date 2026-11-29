@@ -1,7 +1,7 @@
 import Ionicons from '../../components/Icon';
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { listeningWeek } from '../../lib/listening';
+import { fillListeningWeek, listeningWeek } from '../../lib/listening';
 import { weekStart, type WeekStats } from '../../lib/listenWeek';
 import { useCallback, useState } from 'react';
 import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -40,7 +40,19 @@ export default function RadioHome() {
   // this week's listening, for the card that opens the stats (from what's saved: no network)
   const db = useSQLiteContext();
   const [week, setWeek] = useState<WeekStats | null>(null);
-  useFocusEffect(useCallback(() => { listeningWeek(db, weekStart(Date.now())).then(setWeek).catch(() => {}); }, [db]));
+  // the week's numbers: now, then again once the songs' lengths are looked up (until then a song counts as
+  // 3.5 minutes, so the card said 814 while the page said 818), and again after each song
+  const songId = current?.track.id;
+  useFocusEffect(
+    useCallback(() => {
+      const start = weekStart(Date.now());
+      listeningWeek(db, start)
+        .then(setWeek)
+        .then(() => fillListeningWeek(db, start))
+        .then((found) => (found ? listeningWeek(db, start).then(setWeek) : undefined))
+        .catch(() => {});
+    }, [db, songId]),
+  );
 
   const live = phase === 'building' || phase === 'review' || phase === 'onair';
   const resume = useResumeShow();

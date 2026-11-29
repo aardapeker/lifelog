@@ -64,7 +64,7 @@ export default function ListeningScreen() {
     <View style={styles.screen}>
       <ColourWash glow={glow} />
       <View style={[styles.bar, { paddingTop: insets.top + 8 }]}>
-        <IconButton icon="chevron-back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/radio'))} />
+        <IconButton icon="close" label="Close" onPress={() => (router.canGoBack() ? router.back() : router.replace('/radio'))} />
         <View style={styles.weekNav}>
           <IconButton icon="chevron-back-outline" label="The week before" size={36} onPress={() => go(start - WEEK)} />
           <Text style={styles.week}>{weekLabel(start)}</Text>

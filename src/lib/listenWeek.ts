@@ -9,7 +9,7 @@ export type SongMeta = { durationMs: number | null; image: string | null; album:
 
 export type Ranked = { name: string; plays: number; minutes: number; image: string | null };
 export type SongRank = Ranked & { trackId: string; artist: string };
-export type ArtistRank = Ranked & { change: number | null }; // places up (+) or down (−) since last week; null = new
+export type ArtistRank = Ranked & { change: number | null }; // places up (+) or down (−) since last week; null = new to you
 
 export type Insight =
   | { kind: 'minutes'; minutes: number; images: string[] }
@@ -98,7 +98,10 @@ export function weekStats(
   const lastRanks = rankArtists(before, meta, photos).map((a) => a.name.toLowerCase());
   const artists: ArtistRank[] = rankArtists(week, meta, photos).map((a, i) => {
     const was = lastRanks.indexOf(a.name.toLowerCase());
-    return { ...a, change: was < 0 ? null : was - i };
+    // not in last week's list: "new" only if you'd never played them before (Pink Floyd showed "New" in the
+    // first week Lifelog kept, and when someone came back after a quiet week); otherwise no badge
+    const fresh = !known.has(a.name.toLowerCase()) && known.size > 0;
+    return { ...a, change: was >= 0 ? was - i : fresh ? null : 0 };
   });
   const minutes = Math.round(week.reduce((n, p) => n + msOf(p, meta), 0) / 60_000);
   const days = new Set(week.map((p) => dayOf(p.playedAt))).size;
