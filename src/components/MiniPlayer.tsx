@@ -3,9 +3,12 @@ import { router } from 'expo-router';
 import { useRef } from 'react';
 import { Image, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRadio, useRadioDock } from '../lib/radioEngine';
-import { colors, fonts, radius, TAB_BAR_SPACE } from '../lib/theme';
+import { colors, radius, TAB_BAR_SPACE } from '../lib/theme';
 import { FadeIn, PressScale } from './motion';
 import { Glass } from './Glass';
+import { Marquee } from './Marquee';
+import { skinOf } from '../lib/skins';
+import { useLateFonts } from '../lib/lateFonts';
 
 export const MINI_HEIGHT = 70;
 
@@ -31,6 +34,7 @@ export function MiniPlayer() {
       },
     }),
   ).current;
+  useLateFonts(); // the display's font comes in a moment after start
   if (phase !== 'onair' || !show || !current) return null;
 
   if (miniCollapsed) {
@@ -50,9 +54,9 @@ export function MiniPlayer() {
     );
   }
 
-  const who = speaking
-    ? `${show.station.sidekick ? `${show.station.host.name} & ${show.station.sidekick.name}` : show.station.host.name} on the mic`
-    : current.track.artist;
+  // the display, like a car stereo's: the station's colour, glowing on black, the song scrolling by
+  const lit = skinOf(show.station.key).accent;
+  const line = `${current.track.name} · ${current.track.artist}`.toLocaleUpperCase('tr');
 
   return (
     <FadeIn from={20}>
@@ -66,13 +70,15 @@ export function MiniPlayer() {
               <Text>{show.station.emoji}</Text>
             </View>
           )}
-          <View style={{ flex: 1 }}>
-            <Text style={styles.name} numberOfLines={1}>
-              {current.track.name}
-            </Text>
-            <Text style={styles.sub} numberOfLines={1}>
-              {show.station.emoji} {who} · {index + 1}/{show.slots.length}
-            </Text>
+          <View style={styles.lcd}>
+            <Marquee key={line} text={line} style={[styles.lcdText, { color: lit, textShadowColor: lit }]} />
+            <View style={styles.lcdRow}>
+              <Text style={[styles.lcdSmall, { color: lit }]}>FM {show.station.freq}</Text>
+              {speaking && <Text style={[styles.lcdSmall, styles.lcdMic, { color: lit, borderColor: lit }]}>MIC</Text>}
+              <Text style={[styles.lcdSmall, { color: lit }]}>
+                {index + 1}/{show.slots.length}
+              </Text>
+            </View>
           </View>
         </Pressable>
         <View style={styles.buttons}>
@@ -81,7 +87,7 @@ export function MiniPlayer() {
           <Btn icon="play-skip-forward" label="Next" onPress={skip} />
         </View>
         <View style={styles.track}>
-          <View style={[styles.fill, { width: `${Math.round(Math.min(1, progress) * 100)}%` }]} />
+          <View style={[styles.fill, { width: `${Math.round(Math.min(1, progress) * 100)}%`, backgroundColor: lit }]} />
         </View>
       </Glass>
       </View>
@@ -106,8 +112,12 @@ const styles = StyleSheet.create({
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   cover: { width: 42, height: 42, borderRadius: 10 },
   coverEmpty: { backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
-  name: { fontFamily: fonts.sans, fontSize: 14, color: colors.text },
-  sub: { fontFamily: fonts.sansRegular, fontSize: 12, color: colors.muted, marginTop: 2 },
+  // the car-stereo display: a dark window, a dot-matrix font, the letters glowing in the station's colour
+  lcd: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.55)', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.07)', paddingHorizontal: 8, paddingVertical: 2 },
+  lcdText: { fontFamily: 'VT323_400Regular', fontSize: 21, lineHeight: 22, textShadowRadius: 8, textShadowOffset: { width: 0, height: 0 } },
+  lcdRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  lcdSmall: { fontFamily: 'VT323_400Regular', fontSize: 15, lineHeight: 15, opacity: 0.7 },
+  lcdMic: { borderWidth: 1, borderRadius: 3, paddingHorizontal: 3, opacity: 1 },
   buttons: { flexDirection: 'row', alignItems: 'center' },
   btn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
   track: { position: 'absolute', left: 14, right: 14, bottom: 3, height: 2, borderRadius: 1, backgroundColor: colors.line },

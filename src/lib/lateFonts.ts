@@ -6,6 +6,7 @@ import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces/600SemiBold';
 import { Fraunces_800ExtraBold } from '@expo-google-fonts/fraunces/800ExtraBold';
 import { LibreCaslonText_400Regular_Italic } from '@expo-google-fonts/libre-caslon-text';
 import { Monoton_400Regular } from '@expo-google-fonts/monoton/400Regular';
+import { VT323_400Regular } from '@expo-google-fonts/vt323/400Regular';
 import * as Font from 'expo-font';
 import { useSyncExternalStore } from 'react';
 
@@ -35,6 +36,7 @@ export function loadLateFonts(): void {
     BlackOpsOne_400Regular,
     Fraunces_600SemiBold,
     Fraunces_800ExtraBold,
+    VT323_400Regular, // the mini player's car-stereo display
   })
     .catch(() => {}) // the system font stands in
     .finally(() => {
