@@ -98,7 +98,11 @@ export default function ShowScreen() {
               <View style={[styles.heard, { width: `${Math.round((open ? h.index / Math.max(1, n) : 1) * 100)}%`, backgroundColor: skin.accent }]} />
             </View>
             <Text style={styles.voices}>
-              {voiced ? '🎙️ Voices saved: plays without using the daily voice quota.' : "🎙️ Script only: playing it voices the talks again (uses some of today's voice quota)."}
+              {!voiced
+                ? "🎙️ Script only: playing it voices the talks again (uses some of today's voice quota)."
+                : open
+                  ? '🎙️ Voices saved for the part you heard; the rest are made as it plays.'
+                  : '🎙️ All voices saved: plays without using the daily voice quota.'}
             </Text>
           </View>
 
@@ -110,7 +114,14 @@ export default function ShowScreen() {
 
           {/* airplane mode: the songs in a playlist Spotify downloads, the voices kept on the phone */}
           <View style={styles.offline}>
-            {offline.on ? (
+            {!offline.on && (open || !voiced) ? (
+              // only a show heard to the end, with its voices kept, has every talk on the phone (voices are made as it plays)
+              <Text style={styles.offlineText}>
+                {open
+                  ? '⬇ Listen to the end once (with internet), and it can be made playable offline: its voices are made as it plays.'
+                  : '⬇ Its voices weren\'t kept. Play it again to the end (with internet), and it can be made playable offline.'}
+              </Text>
+            ) : offline.on ? (
               <>
                 <Text style={styles.offlineText}>
                   {`⬇ Ready for airplane mode: its songs are in "${OFFLINE_PLAYLIST}" in Spotify. Download that playlist once in Spotify, and new songs follow by themselves.`}
