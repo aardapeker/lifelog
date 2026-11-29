@@ -97,6 +97,7 @@ function FloatingTabBar({ state, navigateToTab }: TabBarProps) {
     return () => timers.forEach(clearTimeout);
   }, []);
   const keyboardOpen = useKeyboardVisible();
+  const blurSource = useActiveBlurSource(); // the mini player frosts the page like the bar does
   const [width, setWidth] = useState(0);
   // each name's width, measured once from hidden copies (a guess until then)
   const [labelW, setLabelW] = useState(() => SLOTS.map((s) => s.label.length * 8.5));
@@ -153,7 +154,7 @@ function FloatingTabBar({ state, navigateToTab }: TabBarProps) {
       {/* the radio, docked above the tabs while a show is on (not on Friend or Write: it would cover the typing; not on Radio itself) */}
       {current !== 'chat' && current !== 'radio' && current !== 'write' && (
         <View style={styles.mini}>
-          <MiniPlayer />
+          <MiniPlayer blurTarget={blurSource} />
         </View>
       )}
       {/* frosted: the open tab's content blurred behind it (each tab registers its BlurSource) */}

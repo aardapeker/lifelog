@@ -12,7 +12,8 @@ import { ShowWash } from './radioParts';
  * Android 12+ gets the real blur; older phones get the same look without the blur.
  */
 
-type Target = RefObject<ComponentRef<typeof View> | null>;
+export type BlurTarget = RefObject<ComponentRef<typeof View> | null>;
+type Target = BlurTarget;
 const Area = createContext<Target | null>(null);
 
 

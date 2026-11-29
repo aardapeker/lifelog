@@ -90,7 +90,7 @@ export function EqBars({ color, playing, talking }: { color: string; playing: bo
   );
 }
 
-const DOTS = 28; // the dithered cover's dots across
+const DOTS = 22; // the dithered cover's dots across (28 was too fine at 42 points: it read as static)
 const covers = new Map<string, string>(); // url + colour → its dithered picture (a few, the show's covers)
 
 async function dithered(url: string, accent: string, scale: number): Promise<string> {
@@ -106,7 +106,7 @@ async function dithered(url: string, accent: string, scale: number): Promise<str
 }
 
 /**
- * The song's cover as the display's dots: shrunk to 28 × 28 and dithered in the station's colour, like a cover on
+ * The song's cover as the display's dots: shrunk to 22 × 22 and dithered in the station's colour, like a cover on
  * an old LCD. The real cover shows until the dots are ready (and stays if the picture can't be read).
  */
 export function DitheredCover({ url, accent, size, style }: { url: string; accent: string; size: number; style?: StyleProp<ImageStyle> }) {

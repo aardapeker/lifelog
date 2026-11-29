@@ -5,7 +5,7 @@ import { Image, PanResponder, Pressable, StyleSheet, Text, View } from 'react-na
 import { useRadio, useRadioDock } from '../lib/radioEngine';
 import { colors, radius, TAB_BAR_SPACE } from '../lib/theme';
 import { FadeIn, PressScale } from './motion';
-import { Glass } from './Glass';
+import { FrostedGlass, Glass, type BlurTarget } from './Glass';
 import { Marquee } from './Marquee';
 import { skinOf } from '../lib/skins';
 import { useLateFonts } from '../lib/lateFonts';
@@ -24,7 +24,7 @@ export function useBottomSpace(): number {
  * cover, song, who's talking, ⏮ ⏯ ⏭, and a thin progress line. Tap it to open the full Radio,
  * swipe it down to fold it into a small round cover; tap that to bring it back.
  */
-export function MiniPlayer() {
+export function MiniPlayer({ blurTarget }: { blurTarget?: BlurTarget | null } = {}) {
   const { phase, show, current, index, paused, speaking, progress, togglePause, skip, previous, miniCollapsed, setMiniCollapsed } =
     useRadio();
   const swipe = useRef(
@@ -62,7 +62,9 @@ export function MiniPlayer() {
   return (
     <FadeIn from={20}>
       <View {...swipe.panHandlers}>
-      <Glass radius={radius.md} style={styles.bar}>
+      {/* frosted like the tab bar under it when the page can be blurred: on plain glass the journal's text
+          showed through, right behind the display's letters */}
+      <Shell target={blurTarget ?? null}>
         <Pressable style={styles.main} onPress={() => router.push('/onair')} accessibilityLabel="Open the radio">
           {current.track.image ? (
             // the cover as the display's dots, in the station's colour
@@ -92,9 +94,21 @@ export function MiniPlayer() {
         <View style={styles.track}>
           <View style={[styles.fill, { width: `${Math.round(Math.min(1, progress) * 100)}%`, backgroundColor: lit }]} />
         </View>
-      </Glass>
+      </Shell>
       </View>
     </FadeIn>
+  );
+}
+
+function Shell({ target, children }: { target: BlurTarget | null; children: React.ReactNode }) {
+  return target ? (
+    <FrostedGlass target={target} radius={radius.md} style={styles.bar}>
+      {children}
+    </FrostedGlass>
+  ) : (
+    <Glass radius={radius.md} style={styles.bar}>
+      {children}
+    </Glass>
   );
 }
 

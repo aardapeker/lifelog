@@ -114,16 +114,17 @@ export function ditherGrid(rgbaPixels: Uint8Array, w: number, h: number, size: n
         }
       lum[cy * size + cx] = sum / n / 255;
     }
-  // stretch: the darkest 2% → 0, the brightest 2% → 1
+  // stretch: the darkest 6% → 0, the brightest 6% → 1 (hard contrast, so shapes read at 42 points, not static)
   const sorted = [...lum].sort((a, b) => a - b);
-  const lo = sorted[Math.floor(sorted.length * 0.02)];
-  const hi = sorted[Math.ceil(sorted.length * 0.98) - 1];
+  const lo = sorted[Math.floor(sorted.length * 0.06)];
+  const hi = sorted[Math.ceil(sorted.length * 0.94) - 1];
   const span = Math.max(0.08, hi - lo);
+  const curve = (v: number) => v * v * (3 - 2 * v); // an S-curve: darks darker, lights lighter, fewer half dots
   const grid: Grid = [];
   for (let y = 0; y < size; y++) {
     let row = '';
     for (let x = 0; x < size; x++) {
-      const v = Math.min(1, Math.max(0, (lum[y * size + x] - lo) / span)) * 2; // 0…2: off → half → lit
+      const v = curve(Math.min(1, Math.max(0, (lum[y * size + x] - lo) / span))) * 2; // 0…2: off → half → lit
       const level = Math.min(2, Math.floor(v) + (v % 1 > BAYER[(y % 4) * 4 + (x % 4)] ? 1 : 0));
       row += '.da'[level];
     }
@@ -133,10 +134,10 @@ export function ditherGrid(rgbaPixels: Uint8Array, w: number, h: number, size: n
 }
 
 /** The display's three dot colours in the station's colour: off (faint, like an unlit LCD dot), half, lit. */
-export const lcdPalette = (accent: string): Record<string, Rgba> => ({ '.': rgba(accent, 0.13), d: rgba(accent, 0.5), a: rgba(accent, 1) });
+export const lcdPalette = (accent: string): Record<string, Rgba> => ({ '.': rgba(accent, 0.07), d: rgba(accent, 0.42), a: rgba(accent, 1) });
 
 /**
- * A smaller copy of a cover, enough for 28 dots and much quicker to fetch and unpack: Spotify's 64 px version
+ * A smaller copy of a cover, enough for the dots and much quicker to fetch and unpack: Spotify's 64 px version
  * (its URLs name the size), Deezer's 56 px one. Anything else stays as it is.
  */
 export function smallCover(url: string): string {
