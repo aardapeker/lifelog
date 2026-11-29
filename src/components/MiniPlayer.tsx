@@ -10,7 +10,7 @@ import { Marquee } from './Marquee';
 import { skinOf } from '../lib/skins';
 import { useLateFonts } from '../lib/lateFonts';
 import { displayCaps } from '../lib/songText';
-import { DitheredCover, EqBars } from './Pixels';
+import { EqBars } from './Pixels';
 import { openPlayer, usePanelOpen, useWide } from '../lib/appWidth';
 
 export const MINI_HEIGHT = 70;
@@ -78,8 +78,8 @@ export function MiniPlayer({ blurTarget }: { blurTarget?: BlurTarget | null } = 
       <Shell target={blurTarget ?? null}>
         <Pressable style={styles.main} onPress={() => openPlayer()} accessibilityLabel="Open the radio">
           {current.track.image ? (
-            // the cover as the display's dots, in the station's colour
-            <DitheredCover url={current.track.image} accent={lit} size={42} style={styles.cover} />
+            // the real cover (dithered into the display's dots it looked like a broken TV, Arda said)
+            <Image source={{ uri: current.track.image }} style={styles.cover} />
           ) : (
             <View style={[styles.cover, styles.coverEmpty]}>
               <Text>{show.station.emoji}</Text>

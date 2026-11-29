@@ -1,14 +1,13 @@
-import { decode } from 'jpeg-js';
 import { useEffect, useMemo, useState } from 'react';
-import { Image, PixelRatio, StyleSheet, View, type StyleProp, type ImageStyle } from 'react-native';
+import { Image, PixelRatio, StyleSheet, View } from 'react-native';
 import { FRAMES, mascotFrames, SIZE } from '../lib/mascots';
-import { ditherGrid, gridUri, lcdPalette, rgba, smallCover } from '../lib/pixels';
+import { gridUri, rgba } from '../lib/pixels';
 import type { Skin } from '../lib/skins';
 
 /*
- * The radio's pixel bits, drawn without a graphics library: the station's mascot, the display's EQ bars and
- * the cover dithered into the display's dots. Pictures are made once as small PNGs at the screen's own pixel
- * size (lib/pixels), so they stay crisp; they all stand still while the show is paused.
+ * The radio's pixel bits, drawn without a graphics library: the station's mascot and the display's EQ bars.
+ * Pictures are made once as small PNGs at the screen's own pixel size (lib/pixels), so they stay crisp; they all
+ * stand still while the show is paused.
  */
 
 /** How many real pixels one art pixel gets, so `size` points hold `cells` art pixels crisply. */
@@ -88,40 +87,6 @@ export function EqBars({ color, playing, talking }: { color: string; playing: bo
       ))}
     </View>
   );
-}
-
-const DOTS = 22; // the dithered cover's dots across (28 was too fine at 42 points: it read as static)
-const covers = new Map<string, string>(); // url + colour → its dithered picture (a few, the show's covers)
-
-async function dithered(url: string, accent: string, scale: number): Promise<string> {
-  const key = `${url}|${accent}|${scale}`;
-  const hit = covers.get(key);
-  if (hit) return hit;
-  const res = await fetch(smallCover(url));
-  const img = decode(new Uint8Array(await res.arrayBuffer()), { useTArray: true, formatAsRGBA: true, maxMemoryUsageInMB: 64 });
-  const uri = gridUri(ditherGrid(img.data, img.width, img.height, DOTS), lcdPalette(accent), scale);
-  if (covers.size > 40) covers.delete(covers.keys().next().value!);
-  covers.set(key, uri);
-  return uri;
-}
-
-/**
- * The song's cover as the display's dots: shrunk to 22 × 22 and dithered in the station's colour, like a cover on
- * an old LCD. The real cover shows until the dots are ready (and stays if the picture can't be read).
- */
-export function DitheredCover({ url, accent, size, style }: { url: string; accent: string; size: number; style?: StyleProp<ImageStyle> }) {
-  const [uri, setUri] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    setUri(null);
-    dithered(url, accent, scaleFor(size, DOTS))
-      .then((u) => live && setUri(u))
-      .catch(() => {}); // not a JPEG, or offline: the real cover stays
-    return () => {
-      live = false;
-    };
-  }, [url, accent, size]);
-  return <Image source={{ uri: uri ?? url }} style={[{ width: size, height: size }, style]} fadeDuration={0} />;
 }
 
 const styles = StyleSheet.create({

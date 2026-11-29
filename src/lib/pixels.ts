@@ -2,8 +2,8 @@ import { zlibSync } from 'fflate';
 
 /*
  * Pixel art without a drawing library: a grid of palette letters becomes a small PNG (fflate packs it), shown
- * by a plain Image at the screen's own pixel size, so every pixel stays a crisp square. Used by the dithered
- * cover on the mini player's display and the stations' pixel mascots. Pure (no React Native), so it's tested.
+ * by a plain Image at the screen's own pixel size, so every pixel stays a crisp square. Used by the stations'
+ * pixel mascots. Pure (no React Native), so it's tested.
  */
 
 export type Rgba = [number, number, number, number];
@@ -81,67 +81,4 @@ export function gridUri(grid: Grid, palette: Record<string, Rgba>, scale: number
         for (let dx = 0; dx < scale; dx++) out.set(c, ((y * scale + dy) * w + x * scale + dx) * 4);
     }
   return `data:image/png;base64,${base64(png(w, gh * scale, out))}`;
-}
-
-// ---- dither: a cover as the display's dots (ordered, Bayer 4 × 4, like old LCDs and the Game Boy) ----
-
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
-
-/**
- * A picture's brightness (RGBA, w × h) shrunk to `size` × `size` and dithered into the display's three levels:
- * '.' a dot that's off (faint), 'd' half lit, 'a' lit. The contrast is stretched first, so a dark cover still
- * shows its shapes.
- */
-export function ditherGrid(rgbaPixels: Uint8Array, w: number, h: number, size: number): Grid {
-  // the middle square of the picture, averaged into size × size cells
-  const side = Math.min(w, h);
-  const ox = Math.floor((w - side) / 2);
-  const oy = Math.floor((h - side) / 2);
-  const lum = new Float32Array(size * size);
-  for (let cy = 0; cy < size; cy++)
-    for (let cx = 0; cx < size; cx++) {
-      const x0 = ox + Math.floor((cx * side) / size);
-      const x1 = Math.max(x0 + 1, ox + Math.floor(((cx + 1) * side) / size));
-      const y0 = oy + Math.floor((cy * side) / size);
-      const y1 = Math.max(y0 + 1, oy + Math.floor(((cy + 1) * side) / size));
-      let sum = 0;
-      let n = 0;
-      for (let y = y0; y < y1; y++)
-        for (let x = x0; x < x1; x++) {
-          const i = (y * w + x) * 4;
-          sum += 0.2126 * rgbaPixels[i] + 0.7152 * rgbaPixels[i + 1] + 0.0722 * rgbaPixels[i + 2];
-          n++;
-        }
-      lum[cy * size + cx] = sum / n / 255;
-    }
-  // stretch: the darkest 6% → 0, the brightest 6% → 1 (hard contrast, so shapes read at 42 points, not static)
-  const sorted = [...lum].sort((a, b) => a - b);
-  const lo = sorted[Math.floor(sorted.length * 0.06)];
-  const hi = sorted[Math.ceil(sorted.length * 0.94) - 1];
-  const span = Math.max(0.08, hi - lo);
-  const curve = (v: number) => v * v * (3 - 2 * v); // an S-curve: darks darker, lights lighter, fewer half dots
-  const grid: Grid = [];
-  for (let y = 0; y < size; y++) {
-    let row = '';
-    for (let x = 0; x < size; x++) {
-      const v = curve(Math.min(1, Math.max(0, (lum[y * size + x] - lo) / span))) * 2; // 0…2: off → half → lit
-      const level = Math.min(2, Math.floor(v) + (v % 1 > BAYER[(y % 4) * 4 + (x % 4)] ? 1 : 0));
-      row += '.da'[level];
-    }
-    grid.push(row);
-  }
-  return grid;
-}
-
-/** The display's three dot colours in the station's colour: off (faint, like an unlit LCD dot), half, lit. */
-export const lcdPalette = (accent: string): Record<string, Rgba> => ({ '.': rgba(accent, 0.07), d: rgba(accent, 0.42), a: rgba(accent, 1) });
-
-/**
- * A smaller copy of a cover, enough for the dots and much quicker to fetch and unpack: Spotify's 64 px version
- * (its URLs name the size), Deezer's 56 px one. Anything else stays as it is.
- */
-export function smallCover(url: string): string {
-  if (/i\.scdn\.co\/image\/ab67616d0000(b273|1e02)/.test(url)) return url.replace(/ab67616d0000(b273|1e02)/, 'ab67616d00004851');
-  if (/dzcdn\.net\/images\/.+\/\d+x\d+-/.test(url)) return url.replace(/\/\d+x\d+-/, '/56x56-');
-  return url;
 }
