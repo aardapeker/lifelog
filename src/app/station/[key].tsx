@@ -185,7 +185,8 @@ export default function StationScreen() {
       {!keyboard && (
         <View style={[styles.go, { bottom: insets.bottom + 18 }]} pointerEvents="box-none">
           <PillButton label={busy ? 'A show is already on: open it' : 'Go on air'} onPress={busy ? () => openPlayer('replace') : goOnAir} full />
-          {!busy && <PillButton label="🚗 Make one for the road (offline)" onPress={forTheRoad} ghost full />}
+          {/* ghost, but solid: floating over the page, the see-through ghost let the Speed chips show through it */}
+          {!busy && <PillButton label="🚗 Make one for the road (offline)" onPress={forTheRoad} ghost full style={styles.road} />}
         </View>
       )}
     </View>
@@ -216,4 +217,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   go: { position: 'absolute', left: 20, right: 20, elevation: 12, gap: 10 },
+  road: { backgroundColor: 'rgba(44,43,43,0.97)' }, // the quieter of the two, but not see-through
 });
