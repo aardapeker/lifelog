@@ -147,7 +147,7 @@ const STARTERS_4: TopicInput[] = [{ name: 'Cinema', color: '#F5C211', keywords: 
 
 /** The YouTubers Arda follows (Dec 2026): every new video of theirs, no keywords needed. Add more in ⚙ → the topic. */
 const STARTERS_5: TopicInput[] = [
-  { name: 'YouTube', color: '#FF6B6B', keywords: [], excludeWords: [], sources: { ...EMPTY_SOURCES, youtubeChannels: ['@bailey.schildbach', '@cyb3rmaddy'] } },
+  { name: 'YouTube', color: '#FF6B6B', keywords: [], excludeWords: [], sources: { ...EMPTY_SOURCES, youtubeChannels: ['@bailey.schildbach', '@cyb3rmaddy', '@inJOYED', '@JustRidez900'] } },
 ];
 
 export async function ensureStarterTopics(db: SQLiteDatabase): Promise<void> {
