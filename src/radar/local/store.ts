@@ -145,10 +145,15 @@ const STARTERS_3: TopicInput[] = [
 /** What's showing at your cinemas (Nov 2026): fill in Your cinemas once (Radar ⚙ → the topic, or Settings → Radio). */
 const STARTERS_4: TopicInput[] = [{ name: 'Cinema', color: '#F5C211', keywords: [], excludeWords: [], sources: { ...EMPTY_SOURCES, cinemaFilms: true } }];
 
+/** The YouTubers Arda follows (Dec 2026): every new video of theirs, no keywords needed. Add more in ⚙ → the topic. */
+const STARTERS_5: TopicInput[] = [
+  { name: 'YouTube', color: '#FF6B6B', keywords: [], excludeWords: [], sources: { ...EMPTY_SOURCES, youtubeChannels: ['@bailey.schildbach', '@cyb3rmaddy'] } },
+];
+
 export async function ensureStarterTopics(db: SQLiteDatabase): Promise<void> {
   const seeded = await getSetting(db, 'radar.seeded', '');
-  if (seeded === '5') return;
-  await setSetting(db, 'radar.seeded', '5');
+  if (seeded === '6') return;
+  await setSetting(db, 'radar.seeded', '6');
   const fresh = !(await db.getFirstAsync('SELECT 1 FROM radar_topics'));
   // the "Radiohead" starter of v2, if it's still as it came, grows into "Music" (your Spotify artists too)
   if (seeded === '2') {
@@ -157,7 +162,7 @@ export async function ensureStarterTopics(db: SQLiteDatabase): Promise<void> {
     if (old && artists?.length === 1 && artists[0] === 'Radiohead') await saveTopic(db, old.id, MUSIC_STARTER);
   }
   // a new phone gets every starter; an older install only the new ones, and none it already has by name
-  const add = [...(fresh && !seeded ? STARTERS : []), ...(seeded === '2' || seeded === '3' ? [] : STARTERS_2), ...(seeded === '3' ? [] : [HISTORY_STARTER]), ...(seeded === '4' ? [] : STARTERS_3), ...STARTERS_4];
+  const add = [...(fresh && !seeded ? STARTERS : []), ...(seeded === '2' || seeded === '3' ? [] : STARTERS_2), ...(seeded === '3' ? [] : [HISTORY_STARTER]), ...(seeded === '4' ? [] : STARTERS_3), ...STARTERS_4, ...STARTERS_5];
   const names = new Set((await db.getAllAsync<{ name: string }>('SELECT name FROM radar_topics')).map((r) => r.name.toLowerCase()));
   for (const t of add) if (!names.has(t.name.toLowerCase())) await saveTopic(db, null, t);
 }
