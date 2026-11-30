@@ -16,14 +16,29 @@ export function useKeyboardHeight(): number {
     // and some Android phones (edge to edge) report a last "keyboard" as it closes that's only the navigation
     // bar's height: the song picker then stayed lifted by that much over a black strip. No real keyboard is
     // that short, so anything under MIN counts as closed
+    // and the keyboard can go without a "did hide" at all: in the song picker (a Modal, its own window), switching
+    // from Search to Liked Songs took the search box away, the keyboard left with it, and the sheet stayed lifted
+    // by the keyboard's height over a gap. So while it's thought to be open, it's checked twice a second
+    let check: ReturnType<typeof setInterval> | null = null;
+    const stopChecking = () => {
+      if (check) clearInterval(check);
+      check = null;
+    };
+    const closed = () => {
+      stopChecking();
+      setHeight(0);
+    };
     const show = Keyboard.addListener('keyboardDidShow', (e) => {
       const h = Math.max(e.endCoordinates.height, Dimensions.get('screen').height - e.endCoordinates.screenY);
       setHeight(h >= MIN ? h : 0);
+      stopChecking();
+      if (h >= MIN) check = setInterval(() => !Keyboard.isVisible() && closed(), 500);
     });
-    const hide = Keyboard.addListener('keyboardDidHide', () => setHeight(0));
+    const hide = Keyboard.addListener('keyboardDidHide', closed);
     return () => {
       show.remove();
       hide.remove();
+      stopChecking();
     };
   }, []);
   return height;

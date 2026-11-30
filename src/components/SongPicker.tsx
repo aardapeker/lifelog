@@ -4,7 +4,7 @@ import { isrcOf } from '../lib/spotify';
 import { stopPreview, usePreview } from '../radar/components/Preview';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Image, Modal, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, Image, Keyboard, Modal, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { FlatList, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { searchTracks, spotifyLikedSongs, type Track } from '../lib/spotify';
@@ -122,7 +122,10 @@ export function SongPicker({
           </View>
           <View style={styles.tabs}>
             {(['search', 'liked'] as Tab[]).map((k) => (
-              <Pressable key={k} onPress={() => setTab(k)} style={[styles.tab, tab === k && styles.tabOn]} accessibilityRole="tab">
+              <Pressable key={k} onPress={() => {
+                  if (k === 'liked') Keyboard.dismiss(); // no search box there: the keyboard goes, properly
+                  setTab(k);
+                }} style={[styles.tab, tab === k && styles.tabOn]} accessibilityRole="tab">
                 <Text style={[styles.tabText, tab === k && styles.tabTextOn]}>{k === 'search' ? '🔍 Search' : '❤️ Liked Songs'}</Text>
               </Pressable>
             ))}
