@@ -1,4 +1,5 @@
-import { previewOf } from '../lib/deezer';
+import { playlistTracks, previewOf, searchPlaylists, type DzPlaylist, type DzTrack } from '../lib/deezer';
+import { onSpotify } from '../lib/playlistPick';
 import { cleanTitle } from '../lib/songInfo';
 import { isrcOf } from '../lib/spotify';
 import { stopPreview, usePreview } from '../radar/components/Preview';
@@ -15,11 +16,15 @@ import Ionicons from './Icon';
 import { haptic } from './motion';
 
 /*
- * Pick a song from Spotify: search (or paste a Spotify link), or one of your Liked Songs.
+ * Pick a song: search Spotify (or paste a Spotify link), browse a public playlist (Deezer's: Spotify no longer shows
+ * apps what's inside playlists you don't own), or one of your Liked Songs. A playlist's song is played on Spotify:
+ * the same song is found there (lib/playlistPick), and one Spotify doesn't have is skipped, saying so.
  * Used for "＋ Add a song" on the show's list and for live requests in the player.
  */
 
-type Tab = 'search' | 'liked';
+type Tab = 'search' | 'playlists' | 'liked';
+type DzState = 'finding' | 'added' | 'missing';
+const TAB_LABEL: Record<Tab, string> = { search: '🔍 Songs', playlists: '📀 Playlists', liked: '❤️ Liked' };
 
 /**
  * `multi`: stays open after a pick (like adding songs to a Spotify playlist): every + turns into ✓ and
@@ -55,6 +60,15 @@ export function SongPicker({
   const [added, setAdded] = useState<Set<string>>(new Set()); // picked while this sheet is open
   const pv = usePreview('picker');
   const isIn = (t: Track) => added.has(t.id) || !!chosen?.has(t.id);
+  // playlists: the search, the one opened, its songs and how each pick went
+  const [plQuery, setPlQuery] = useState('');
+  const [playlists, setPlaylists] = useState<DzPlaylist[]>([]);
+  const [opened, setOpened] = useState<DzPlaylist | null>(null);
+  const [plSongs, setPlSongs] = useState<DzTrack[] | null>(null);
+  const [dzState, setDzState] = useState<Map<number, DzState>>(new Map());
+  const [note, setNote] = useState('');
+  const [addingAll, setAddingAll] = useState(false);
+  const markDz = (id: number, st: DzState) => setDzState((m) => new Map(m).set(id, st));
 
   // search as you type (a moment after the last key, and only the newest answer counts)
   useEffect(() => {
@@ -77,12 +91,80 @@ export function SongPicker({
     if (visible && tab === 'liked' && liked === null) spotifyLikedSongs(db).then(setLiked).catch(() => setLiked([]));
   }, [visible, tab, liked, db]);
 
+  // playlists: searched as you type, like songs
+  useEffect(() => {
+    if (!visible || tab !== 'playlists' || opened) return;
+    const q = plQuery.trim();
+    if (!q) return setPlaylists([]);
+    const n = ++asked.current;
+    const t = setTimeout(() => {
+      setBusy(true);
+      setError('');
+      searchPlaylists(q)
+        .then((r) => n === asked.current && setPlaylists(r))
+        .catch((e) => n === asked.current && setError(e instanceof Error ? e.message : String(e)))
+        .finally(() => n === asked.current && setBusy(false));
+    }, 400);
+    return () => clearTimeout(t);
+  }, [plQuery, tab, visible, opened]);
+
+  const openPlaylist = (pl: DzPlaylist) => {
+    Keyboard.dismiss();
+    setOpened(pl);
+    setPlSongs(null);
+    setNote('');
+    playlistTracks(pl.id)
+      .then(setPlSongs)
+      .catch((e) => {
+        setPlSongs([]);
+        setError(e instanceof Error ? e.message : String(e));
+      });
+  };
+
+  /** A playlist's song: found on Spotify, then picked like any other; skipped (and said so) if Spotify hasn't it. */
+  const pickDz = async (t: DzTrack): Promise<boolean> => {
+    const st = dzState.get(t.id);
+    if (st === 'finding' || st === 'added' || st === 'missing') return st === 'added';
+    markDz(t.id, 'finding');
+    const found = await onSpotify(t).catch(() => null);
+    if (!found) {
+      markDz(t.id, 'missing');
+      return false;
+    }
+    markDz(t.id, 'added');
+    pick(found);
+    return true;
+  };
+  const addAll = async () => {
+    if (!plSongs || addingAll) return;
+    setAddingAll(true);
+    setNote('');
+    const missing: string[] = [];
+    let n = 0;
+    for (const t of plSongs) {
+      if (dzState.get(t.id) === 'added') continue;
+      if (await pickDz(t)) n++;
+      else missing.push(t.title);
+    }
+    setAddingAll(false);
+    setNote(
+      `Added ${n} ${n === 1 ? 'song' : 'songs'}` +
+        (missing.length ? `. Not on Spotify, skipped: ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? ` and ${missing.length - 3} more` : ''}.` : '.'),
+    );
+  };
+
   const close = () => {
     stopPreview();
     setQuery('');
     setResults([]);
     setError('');
     setAdded(new Set());
+    setPlQuery('');
+    setPlaylists([]);
+    setOpened(null);
+    setPlSongs(null);
+    setDzState(new Map());
+    setNote('');
     onClose();
   };
   const pick = (t: Track) => {
@@ -121,12 +203,13 @@ export function SongPicker({
             )}
           </View>
           <View style={styles.tabs}>
-            {(['search', 'liked'] as Tab[]).map((k) => (
+            {(['search', 'playlists', 'liked'] as Tab[]).map((k) => (
               <Pressable key={k} onPress={() => {
                   if (k === 'liked') Keyboard.dismiss(); // no search box there: the keyboard goes, properly
+                  setError('');
                   setTab(k);
                 }} style={[styles.tab, tab === k && styles.tabOn]} accessibilityRole="tab">
-                <Text style={[styles.tabText, tab === k && styles.tabTextOn]}>{k === 'search' ? '🔍 Search' : '❤️ Liked Songs'}</Text>
+                <Text style={[styles.tabText, tab === k && styles.tabTextOn]} numberOfLines={1}>{TAB_LABEL[k]}</Text>
               </Pressable>
             ))}
           </View>
@@ -147,6 +230,95 @@ export function SongPicker({
           {!!error && <Text style={styles.empty}>{error}</Text>}
           {!busy && !error && tab === 'search' && query.trim() && !results.length ? <Text style={styles.empty}>Nothing found. Try another spelling?</Text> : null}
           {tab === 'liked' && liked?.length === 0 ? <Text style={styles.empty}>No Liked Songs (or Spotify needs connecting again in Settings → Music).</Text> : null}
+          {tab === 'playlists' && !opened && (
+            <TextInput
+              value={plQuery}
+              onChangeText={setPlQuery}
+              placeholder="80s pop, türkçe rock, lo-fi…"
+              placeholderTextColor={colors.muted}
+              style={styles.input}
+              autoFocus
+              autoCapitalize="none"
+              returnKeyType="search"
+              {...inputColors}
+            />
+          )}
+          {tab === 'playlists' && !opened && !busy && !error && plQuery.trim() && !playlists.length ? <Text style={styles.empty}>No playlists found. Try other words?</Text> : null}
+          {tab === 'playlists' && !opened && (
+            <FlatList
+              simultaneousWith={swipe.gesture}
+              data={playlists}
+              keyExtractor={(p) => String(p.id)}
+              keyboardShouldPersistTaps="handled"
+              style={styles.list}
+              onScroll={swipe.onScroll}
+              scrollEventThrottle={32}
+              renderItem={({ item }) => (
+                <Pressable onPress={() => openPlaylist(item)} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]} accessibilityRole="button" accessibilityLabel={`Open ${item.title}, ${item.songs} songs`}>
+                  {item.cover ? <Image source={{ uri: item.cover }} style={styles.cover} /> : <View style={[styles.cover, styles.noCover]} />}
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.name} numberOfLines={1}>{item.title}</Text>
+                    <Text style={styles.artist} numberOfLines={1}>{`${item.songs} songs${item.by ? ` · ${item.by}` : ''}`}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+                </Pressable>
+              )}
+            />
+          )}
+          {tab === 'playlists' && opened && (
+            <>
+              <View style={styles.plHead}>
+                <Pressable onPress={() => { setOpened(null); setPlSongs(null); setNote(''); }} hitSlop={10} accessibilityLabel="Back to the playlists">
+                  <Ionicons name="chevron-back" size={24} color={colors.text} />
+                </Pressable>
+                <Text style={styles.plTitle} numberOfLines={1}>{opened.title}</Text>
+                {multi && plSongs && plSongs.length > 0 && (
+                  <Pressable onPress={addAll} style={[styles.done, addingAll && { opacity: 0.6 }]} disabled={addingAll} accessibilityRole="button">
+                    <Text style={styles.doneText}>{addingAll ? 'Adding…' : `Add all ${plSongs.length}`}</Text>
+                  </Pressable>
+                )}
+              </View>
+              {!!note && <Text style={styles.note}>{note}</Text>}
+              {plSongs === null && <ActivityIndicator color={colors.text} style={{ marginVertical: 16 }} />}
+              <FlatList
+                simultaneousWith={swipe.gesture}
+                data={plSongs ?? []}
+                keyExtractor={(t) => String(t.id)}
+                style={styles.list}
+                onScroll={swipe.onScroll}
+                scrollEventThrottle={32}
+                renderItem={({ item }) => {
+                  const st = dzState.get(item.id);
+                  const key = `dz${item.id}`;
+                  return (
+                    <Pressable onPress={() => pickDz(item)} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]} accessibilityRole="button" accessibilityLabel={`Add ${item.title} by ${item.artist}`}>
+                      <Pressable onPress={() => pv.toggleFind(key, async () => item.preview)} hitSlop={4} accessibilityLabel={`${pv.is(key) ? 'Stop' : 'Play'} a preview of ${item.title}`}>
+                        {item.album?.cover ? <Image source={{ uri: item.album.cover }} style={styles.cover} /> : <View style={[styles.cover, styles.noCover]} />}
+                        <View style={[styles.coverPlay, pv.is(key) && { backgroundColor: 'rgba(0,0,0,0.55)' }]}>
+                          <Ionicons name={pv.is(key) ? 'pause' : pv.noPreview(key) ? 'volume-mute' : 'play'} size={16} color={colors.text} />
+                        </View>
+                      </Pressable>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.name, pv.is(key) && { color: '#5BE0A0' }, st === 'missing' && { color: colors.muted }]} numberOfLines={1}>{item.title}</Text>
+                        <Text style={styles.artist} numberOfLines={1}>{st === 'missing' ? 'Not on Spotify' : item.artist}</Text>
+                        {pv.is(key) && (
+                          <View style={styles.bar}>
+                            <View style={[styles.barFill, { width: `${pv.progress * 100}%` }]} />
+                          </View>
+                        )}
+                      </View>
+                      {st === 'finding' ? (
+                        <ActivityIndicator size="small" color={colors.text} />
+                      ) : (
+                        <Ionicons name={st === 'added' ? 'checkmark-circle' : st === 'missing' ? 'close-circle-outline' : 'add-circle-outline'} size={26} color={st === 'added' ? '#5BE0A0' : st === 'missing' ? colors.muted : colors.text} />
+                      )}
+                    </Pressable>
+                  );
+                }}
+              />
+            </>
+          )}
+          {tab !== 'playlists' && (
           <FlatList
             simultaneousWith={swipe.gesture}
             data={list}
@@ -185,6 +357,7 @@ export function SongPicker({
               </Pressable>
             )}
           />
+          )}
         </Pressable>
         </Animated.View>
         </GestureDetector>
@@ -198,6 +371,9 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
   sheet: { maxHeight: '85%', backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, paddingHorizontal: 16, paddingTop: 10 },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.line, marginBottom: 10 },
+  plHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
+  plTitle: { flex: 1, fontFamily: fonts.sansBold, fontSize: 16, color: colors.text },
+  note: { fontFamily: fonts.sansRegular, fontSize: 13, lineHeight: 18, color: colors.muted, marginBottom: 8 },
   title: { fontFamily: fonts.sansBold, fontSize: 18, color: colors.text, textAlign: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 12 },
   done: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.accent },

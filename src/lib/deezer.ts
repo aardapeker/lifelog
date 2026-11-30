@@ -192,6 +192,25 @@ export async function searchDeezer(q: string, limit = 20): Promise<DzTrack[]> {
   return ((await dz<{ data?: Raw[] }>(`/search?q=${encodeURIComponent(q.trim())}&limit=${limit}`)).data ?? []).map((t) => trackOf(t)).filter((t) => t.preview);
 }
 
+export type DzPlaylist = { id: number; title: string; cover: string | null; songs: number; by: string };
+
+/**
+ * Public playlists for a search ("80s pop", "türkçe rock"), the biggest first. Spotify stopped showing apps what's
+ * inside playlists you don't own (Feb 2026); Deezer's public ones are open, so the song picker browses these.
+ */
+export async function searchPlaylists(q: string, limit = 20): Promise<DzPlaylist[]> {
+  if (!q.trim()) return [];
+  const res = await dz<{ data?: Raw[] }>(`/search/playlist?q=${encodeURIComponent(q.trim())}&limit=${limit}`);
+  return (res.data ?? [])
+    .filter((p) => (p.nb_tracks ?? 0) > 0)
+    .map((p) => ({ id: p.id, title: p.title ?? '', cover: p.picture_medium ?? p.picture_big ?? null, songs: p.nb_tracks ?? 0, by: p.user?.name ?? p.creator?.name ?? '' })); // search results say "user", a full playlist "creator"
+}
+
+/** A public playlist's songs, in its order (up to 100). */
+export async function playlistTracks(id: number, limit = 100): Promise<DzTrack[]> {
+  return ((await dz<{ data?: Raw[] }>(`/playlist/${id}/tracks?limit=${limit}`)).data ?? []).map((t) => trackOf(t));
+}
+
 /** The artist's Deezer radio: songs by them and artists like them (the radio's record crate). */
 export async function artistRadio(artistId: number, limit = 30): Promise<DzTrack[]> {
   return ((await dz<{ data?: Raw[] }>(`/artist/${artistId}/radio?limit=${limit}`)).data ?? []).map((t) => trackOf(t));

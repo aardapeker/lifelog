@@ -169,3 +169,31 @@ export function displayCaps(text: string): string {
   const turkish = /[çÇğĞıİöÖşŞüÜ]/.test(text) || text.toLocaleLowerCase('tr').split(/[^\p{L}]+/u).some((w) => TURKISH_WORDS.has(w));
   return text.toLocaleUpperCase(turkish ? 'tr' : 'en');
 }
+
+/** Lower case, no accents or punctuation: "Şebnem Ferah!" → "sebnem ferah" (for comparing names across services). */
+export const plainName = (s: string) =>
+  s
+    .toLocaleLowerCase('tr')
+    .replace(/ı/g, 'i')
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/**
+ * The same song on another service: among the candidates, those by the same artist (one of its credited names
+ * contains the other's first name, or the other way round), and of those the one closest in length. None by the
+ * same artist: null, rather than a different song that happens to share the title.
+ */
+export function bestMatch<T extends { artist: string; durationMs: number }>(candidates: T[], artist: string, seconds: number): T | null {
+  const want = plainName(artist.split(/\s*(?:,|&| x | feat\.?| ft\.?| with )\s*/i)[0] || artist);
+  if (!want) return null;
+  const same = candidates.filter((c) =>
+    c.artist.split(/\s*,\s*/).some((a) => {
+      const n = plainName(a);
+      return !!n && (n.includes(want) || want.includes(n));
+    }),
+  );
+  if (!same.length) return null;
+  return same.reduce((best, c) => (Math.abs(c.durationMs - seconds * 1000) < Math.abs(best.durationMs - seconds * 1000) ? c : best));
+}
