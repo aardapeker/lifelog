@@ -9,13 +9,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { haptic, Pulse } from './motion';
 import { PhotoViewer } from './PhotoViewer';
 import { IconButton, InfoTile, PillButton } from './ui';
+import { BlurSource, glass, useBlurSource } from './Glass';
+import { BAR_SPACE, FloatingBar, useScrolled } from './FloatingBar';
 import { runBackgroundJobs } from '../lib/background';
 import { getSetting, setSetting } from '../lib/db';
 import { fixGrammar } from '../lib/grammar';
 import { deleteNote, entryTitle, formatTime, getNote, saveNote } from '../lib/notes';
 import { deleteNotePhotos, deletePhotoFile, importPhoto, listPhotos, photoUri, pickPhoto, syncPhotos } from '../lib/photos';
 import { takePendingShare } from '../lib/share';
-import { colors, fonts, radius, TAB_BAR_SPACE, frost } from '../lib/theme';
+import { colors, fonts, radius, TAB_BAR_SPACE } from '../lib/theme';
 import { useKeyboardVisible } from '../lib/useKeyboardVisible';
 import { prepareMicrophone, transcribe, VOICE_RECORDING } from '../lib/voice';
 import { showAlert } from '../lib/dialog';
@@ -46,6 +48,8 @@ export function NoteEditor({
 }) {
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
+  const blur = useBlurSource();
+  const { scrolled, onScroll } = useScrolled();
   const keyboard = useKeyboardVisible();
   const [body, setBody] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
@@ -338,24 +342,16 @@ export function NoteEditor({
   const mm = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
   return (
-    <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top + 8 }]} behavior="padding">
-      <View style={styles.bar}>
-        {/* new: throw it away · editing: stop without saving the changes */}
-        <IconButton icon="close" label={noteId === null ? 'Discard' : 'Stop editing'} onPress={confirmDiscard} />
-        <View style={{ alignItems: 'center' }}>
-          {noteId !== null && <Text style={styles.editing}>Editing</Text>}
-          <Text style={styles.barTitle}>
-            {d.getDate()} {MONTHS[d.getMonth()]}
-          </Text>
-        </View>
-        {noteId !== null ? (
-          <IconButton icon="trash-outline" label="Delete entry" onPress={remove} />
-        ) : (
-          <View style={{ width: 44 }} />
-        )}
-      </View>
-
-      <ScrollView style={styles.sheet} contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView style={styles.screen} behavior="padding">
+      {/* the page under a top bar that floats over it (frosted once you scroll), like the other pages */}
+      <View style={{ flex: 1 }}>
+      <BlurSource target={blur}>
+      <ScrollView
+        contentContainerStyle={[styles.sheetContent, { paddingTop: insets.top + BAR_SPACE }]}
+        keyboardShouldPersistTaps="handled"
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+      >
         <Text style={styles.title}>{entryTitle(createdAt)}</Text>
         {restored && (
           <Pressable onPress={() => setRestored(false)}>
@@ -394,6 +390,23 @@ export function NoteEditor({
           placeholder="What happened today? Type / or use the bar above the keyboard for headings, lists and to-dos. Or tap the mic and just talk."
         />
       </ScrollView>
+      </BlurSource>
+      <FloatingBar blur={blur} scrolled={scrolled}>
+        {/* new: throw it away · editing: stop without saving the changes */}
+        <IconButton icon="close" label={noteId === null ? 'Discard' : 'Stop editing'} onPress={confirmDiscard} />
+        <View style={{ alignItems: 'center' }}>
+          {noteId !== null && <Text style={styles.editing}>Editing</Text>}
+          <Text style={styles.barTitle}>
+            {d.getDate()} {MONTHS[d.getMonth()]}
+          </Text>
+        </View>
+        {noteId !== null ? (
+          <IconButton icon="trash-outline" label="Delete entry" onPress={remove} />
+        ) : (
+          <View style={{ width: 44 }} />
+        )}
+      </FloatingBar>
+      </View>
 
       <View style={[styles.footer, { paddingBottom: keyboard ? 14 : insets.bottom + TAB_BAR_SPACE - 10 }]}>
         {/* turn-into buttons and the "/" menu live here, right above the keyboard, so it can't cover them */}
@@ -435,21 +448,8 @@ export function NoteEditor({
 const styles = StyleSheet.create({
   restored: { fontFamily: fonts.sansRegular, fontSize: 13, color: colors.muted, marginTop: -8, marginBottom: 14 },
   screen: { flex: 1 }, // see-through: the tabs' background (plain, or the song's colour) shows
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    marginBottom: 14,
-  },
   barTitle: { fontFamily: fonts.display, letterSpacing: -0.4, fontSize: 20, color: colors.text },
   editing: { fontFamily: fonts.sans, fontSize: 11, color: colors.muted, letterSpacing: 1, textTransform: 'uppercase' },
-  sheet: {
-    flex: 1,
-    ...frost, borderBottomWidth: 0,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-  },
   sheetContent: { padding: 22, paddingBottom: 40 },
   title: { fontFamily: fonts.display, letterSpacing: -0.4, fontSize: 32, lineHeight: 38, color: colors.text },
   tiles: { flexDirection: 'row', gap: 8, marginTop: 16, marginBottom: 22 },
@@ -475,7 +475,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     padding: 0,
   },
-  footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: frost.backgroundColor }, // continues the frosted sheet
+  footer: { paddingHorizontal: 20, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: glass.edge }, // no card above it any more: a hairline marks where the page ends
   footerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   recording: {
     height: 56,

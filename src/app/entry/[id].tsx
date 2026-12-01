@@ -15,6 +15,8 @@ import { listPhotos, photoUri, type Photo } from '../../lib/photos';
 import { colors, fonts, radius } from '../../lib/theme';
 import { useFirstFrame } from '../../lib/perf';
 import { ShowWash } from '../../components/radioParts';
+import { BlurSource, useBlurSource } from '../../components/Glass';
+import { BAR_SPACE, FloatingBar, useScrolled } from '../../components/FloatingBar';
 
 /** One block of the entry: a heading, a list (to-dos tick with a tap), a quote, a divider, or a paragraph. */
 function BlockView({ block, onTick }: { block: Block; onTick: (line: number) => void }) {
@@ -69,6 +71,8 @@ export default function EntryScreen() {
   const [note, setNote] = useState<Note | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [viewing, setViewing] = useState<number | null>(null);
+  const blur = useBlurSource();
+  const { scrolled, onScroll } = useScrolled();
 
   // back from the editor: show the new version (or leave if it was deleted)
   useFocusEffect(
@@ -91,15 +95,15 @@ export default function EntryScreen() {
   const [first, ...rest] = photos;
 
   return (
-    <View style={[articleStyles.screen, { paddingTop: insets.top + 8 }]}>
+    <View style={articleStyles.screen}>
       <ShowWash />
-      <View style={articleStyles.bar}>
-        <IconButton icon="arrow-back" label="Back" onPress={() => router.back()} />
-        <Text style={articleStyles.barTitle}>{note ? formatDate(note.created_at).split(',').slice(0, 2).join(',') : ''}</Text>
-        <IconButton icon="create-outline" label="Edit this entry" onPress={edit} />
-      </View>
-
-      <ScrollView style={articleStyles.sheet} contentContainerStyle={[articleStyles.content, { paddingBottom: insets.bottom + 110 }]}>
+      {/* the page itself, under a top bar that floats over it (frosted once you scroll), like the other pages */}
+      <BlurSource target={blur}>
+      <ScrollView
+        contentContainerStyle={[articleStyles.content, { paddingTop: insets.top + BAR_SPACE, paddingBottom: insets.bottom + 110 }]}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+      >
         {note && (
           <FadeIn>
             <Text style={articleStyles.title}>{entryTitle(note.created_at)}</Text>
@@ -130,6 +134,13 @@ export default function EntryScreen() {
           </FadeIn>
         )}
       </ScrollView>
+      </BlurSource>
+
+      <FloatingBar blur={blur} scrolled={scrolled}>
+        <IconButton icon="arrow-back" label="Back" onPress={() => router.back()} />
+        <Text style={articleStyles.barTitle}>{note ? formatDate(note.created_at).split(',').slice(0, 2).join(',') : ''}</Text>
+        <IconButton icon="create-outline" label="Edit this entry" onPress={edit} />
+      </FloatingBar>
 
       <View style={[styles.fabRow, { bottom: insets.bottom + 24 }]} pointerEvents="box-none">
         <PressScale style={styles.fab} onPress={edit} scaleTo={0.94} accessibilityLabel="Edit this entry">

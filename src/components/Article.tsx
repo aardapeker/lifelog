@@ -77,9 +77,7 @@ export function SearchedFor({ queries }: { queries: string[] }) {
 
 export const articleStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 14 },
   barTitle: { fontFamily: fonts.serif, fontSize: 18, color: colors.text },
-  sheet: { flex: 1, ...frost, borderBottomWidth: 0, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg }, // frosted, the page's colour behind
   content: { paddingHorizontal: 24, paddingTop: 28 },
 
   title: { fontFamily: fonts.display, fontSize: 38, lineHeight: 44, color: colors.text, letterSpacing: -0.5 },

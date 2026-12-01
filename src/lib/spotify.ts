@@ -472,7 +472,14 @@ export async function pausePlayback(): Promise<void> {
   // no reconnecting first: a pause must go out right away (a lock-screen ⏸ freezes the app soon after),
   // so it's the connected remote, else the Web API
   if (SpotifyRemote?.isConnected()) return void (await SpotifyRemote.pause());
-  await api('/me/player/pause', { method: 'PUT' });
+  try {
+    await api('/me/player/pause', { method: 'PUT' });
+  } catch (e) {
+    // already paused or stopped (the show's last song ended on its own): Spotify answers 403 "Restriction
+    // violated", but it's quiet, which is all a pause wants (it showed as an error under a finished show)
+    if (e instanceof SpotifyError && e.status === 403) return;
+    throw e;
+  }
 }
 
 /** Repeat off: the radio decides what comes after a song. With repeat on, a song whose end the radio missed

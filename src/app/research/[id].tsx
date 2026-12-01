@@ -10,11 +10,15 @@ import { deleteResearch, getResearch, researchSources, type Research } from '../
 import { formatDate } from '../../lib/notes';
 import { showAlert } from '../../lib/dialog';
 import { ShowWash } from '../../components/radioParts';
+import { BlurSource, useBlurSource } from '../../components/Glass';
+import { BAR_SPACE, FloatingBar, useScrolled } from '../../components/FloatingBar';
 
 /** One thing the friend looked up on its own, laid out like a short blog post. */
 export default function ResearchScreen() {
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
+  const blur = useBlurSource();
+  const { scrolled, onScroll } = useScrolled();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [r, setR] = useState<Research | null>(null);
 
@@ -43,15 +47,15 @@ export default function ResearchScreen() {
   const words = r?.result?.split(/\s+/).length ?? 0;
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
+    <View style={styles.screen}>
       <ShowWash />
-      <View style={styles.bar}>
-        <IconButton icon="arrow-back" label="Back" onPress={() => router.back()} />
-        <Text style={styles.barTitle}>Looked into</Text>
-        <IconButton icon="trash-outline" label="Remove" onPress={remove} />
-      </View>
-
-      <ScrollView style={styles.sheet} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}>
+      {/* the page under a top bar that floats over it (frosted once you scroll), like the other pages */}
+      <BlurSource target={blur}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + BAR_SPACE, paddingBottom: insets.bottom + 40 }]}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+      >
         {r && (
           <FadeIn>
             <Text style={styles.title}>{r.topic}</Text>
@@ -87,6 +91,13 @@ export default function ResearchScreen() {
           </FadeIn>
         )}
       </ScrollView>
+      </BlurSource>
+
+      <FloatingBar blur={blur} scrolled={scrolled}>
+        <IconButton icon="arrow-back" label="Back" onPress={() => router.back()} />
+        <Text style={styles.barTitle}>Looked into</Text>
+        <IconButton icon="trash-outline" label="Remove" onPress={remove} />
+      </FloatingBar>
     </View>
   );
 }

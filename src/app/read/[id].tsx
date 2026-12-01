@@ -9,6 +9,8 @@ import { formatDate } from '../../lib/notes';
 import { articleOf, deleteRead, getRead, markOpened, type Article, type Read } from '../../lib/reads';
 import { showAlert } from '../../lib/dialog';
 import { ShowWash } from '../../components/radioParts';
+import { BlurSource, useBlurSource } from '../../components/Glass';
+import { BAR_SPACE, FloatingBar, useScrolled } from '../../components/FloatingBar';
 
 const styles = articleStyles;
 
@@ -16,6 +18,8 @@ const styles = articleStyles;
 export default function ReadScreen() {
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
+  const blur = useBlurSource();
+  const { scrolled, onScroll } = useScrolled();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [read, setRead] = useState<Read | null>(null);
   const [article, setArticle] = useState<Article | null>(null);
@@ -48,15 +52,15 @@ export default function ReadScreen() {
     });
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
+    <View style={styles.screen}>
       <ShowWash />
-      <View style={styles.bar}>
-        <IconButton icon="arrow-back" label="Back" onPress={() => router.back()} />
-        <Text style={styles.barTitle}>A read for you</Text>
-        <IconButton icon="trash-outline" label="Delete read" onPress={remove} />
-      </View>
-
-      <ScrollView style={styles.sheet} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}>
+      {/* the page under a top bar that floats over it (frosted once you scroll), like the other pages */}
+      <BlurSource target={blur}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + BAR_SPACE, paddingBottom: insets.bottom + 40 }]}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+      >
         {!read ? null : !article ? (
           <Text style={styles.hook}>
             {read.status === 'pending'
@@ -111,6 +115,13 @@ export default function ReadScreen() {
           </>
         )}
       </ScrollView>
+      </BlurSource>
+
+      <FloatingBar blur={blur} scrolled={scrolled}>
+        <IconButton icon="arrow-back" label="Back" onPress={() => router.back()} />
+        <Text style={styles.barTitle}>A read for you</Text>
+        <IconButton icon="trash-outline" label="Delete read" onPress={remove} />
+      </FloatingBar>
     </View>
   );
 }
