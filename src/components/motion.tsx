@@ -74,13 +74,21 @@ export function FadeIn({
 }) {
   const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    // a safety net: Android can drop a native animation when a lot changes at once (the hosts cutting in right
+    // after a seek to the song's last seconds), and a fade that never finishes left things invisible for good:
+    // the booth as a black panel, the Radio tab's On air card missing. Interrupted or late, it's shown anyway.
+    const show = () => t.setValue(1);
+    const late = setTimeout(show, delay + 900);
     Animated.timing(t, {
       toValue: 1,
       duration: 380,
       delay,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
-    }).start();
+    }).start(({ finished }) => {
+      if (!finished) show();
+    });
+    return () => clearTimeout(late);
   }, [t, delay]);
   return (
     <Animated.View
