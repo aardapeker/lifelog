@@ -1,7 +1,7 @@
 import { Inter_400Regular, Inter_400Regular_Italic, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 import { mainWidth, PANEL_WIDTH, setAppWidth, usePanelOpen, WIDE } from '../lib/appWidth';
 import { OnAirView } from './onair';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { LayoutAnimation, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { loadLateFonts } from '../lib/lateFonts';
 import { openWrite } from '../lib/write';
 import { useFonts } from 'expo-font';
@@ -13,7 +13,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DialogHost } from '../components/DialogHost';
 import { mark } from '../lib/perf';
 import { isBackupFileName } from '../lib/backup';
@@ -190,6 +190,10 @@ export default function RootLayout() {
  * Spotify on a tablet: on a wide screen, while a show is on, the On Air player is a panel on the right and the app
  * keeps the rest. Otherwise the app fills the screen.
  */
+/** The panel's slide: the app widens as the player slides off to the right (and back), drawn natively. */
+const SLIDE_MS = 300;
+const SLIDE = LayoutAnimation.create(SLIDE_MS, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity);
+
 function Shell({ children }: { children: ReactNode }) {
   const { width } = useWindowDimensions();
   const { phase } = useRadio();
@@ -197,14 +201,29 @@ function Shell({ children }: { children: ReactNode }) {
   const panel = width >= WIDE && open && phase !== 'pick';
   const main = mainWidth(width, panel);
   useEffect(() => setAppWidth(main), [main]);
+  // opening or closing slides; turning the tablet doesn't (the whole screen is redrawn then anyway)
+  const was = useRef({ panel, width });
+  if (was.current.panel !== panel && was.current.width === width) LayoutAnimation.configureNext(SLIDE);
+  was.current = { panel, width };
+  // the player stays drawn while it slides away, then goes
+  const [drawn, setDrawn] = useState(panel);
+  useEffect(() => {
+    if (panel) return setDrawn(true);
+    const t = setTimeout(() => setDrawn(false), SLIDE_MS + 50);
+    return () => clearTimeout(t);
+  }, [panel]);
   return (
     <View style={styles.room}>
       <View style={styles.main}>{children}</View>
-      {panel && (
-        <View style={styles.panel}>
-          <OnAirView panel />
-        </View>
-      )}
+      {/* always there, 0 wide when closed: the width is what slides (the player inside keeps its own width,
+          so it moves out to the right instead of getting squeezed) */}
+      <View style={[styles.panel, { width: panel ? PANEL_WIDTH : 0 }, panel && styles.panelEdge]}>
+        {(panel || drawn) && (
+          <View style={styles.panelInner}>
+            <OnAirView panel />
+          </View>
+        )}
+      </View>
     </View>
   );
 }
@@ -212,5 +231,7 @@ function Shell({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   room: { flex: 1, flexDirection: 'row', backgroundColor: colors.bg },
   main: { flex: 1 },
-  panel: { width: PANEL_WIDTH, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: 'rgba(255,255,255,0.12)' },
+  panel: { overflow: 'hidden' },
+  panelEdge: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: 'rgba(255,255,255,0.12)' },
+  panelInner: { width: PANEL_WIDTH, flex: 1 },
 });
