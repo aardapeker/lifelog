@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Image, Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
@@ -50,6 +50,15 @@ export default function OnAirScreen() {
 /** The player: a page on a phone, or (`panel`) the panel on the right of a tablet, beside the app. */
 export function OnAirView({ panel = false }: { panel?: boolean }) {
   useFirstFrame('Player'); // Settings → Privacy → Speed
+  // the playlist is open (beside the panel on a tablet): ☰ closes it instead of stacking another copy on top
+  const listOpen = usePathname() === '/playlist';
+  const listTapped = useRef(0); // two quick taps, before the list has opened, still make one list
+  const toggleList = () => {
+    if (Date.now() - listTapped.current < 700) return;
+    listTapped.current = Date.now();
+    if (listOpen) router.back();
+    else router.push('/playlist');
+  };
   const insets = useSafeAreaInsets();
   const r = useRadio();
   const pv = usePreview('draft');
@@ -409,7 +418,11 @@ export function OnAirView({ panel = false }: { panel?: boolean }) {
           </Text>
         </View>
         {show && (phase === 'onair' || phase === 'done') ? (
-          <IconButton icon="list" label="Playlist" onPress={() => router.push('/playlist')} />
+          <IconButton
+            icon={listOpen ? 'close' : 'list'}
+            label={listOpen ? 'Close the playlist' : 'Playlist'}
+            onPress={toggleList}
+          />
         ) : (
           <View style={{ width: 44 }} />
         )}
