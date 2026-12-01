@@ -1,4 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { useWide } from '../../lib/appWidth';
 import Ionicons from '../../components/Icon';
 import { router, Tabs, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
@@ -98,6 +99,7 @@ function FloatingTabBar({ state, navigateToTab }: TabBarProps) {
   }, []);
   const keyboardOpen = useKeyboardVisible();
   const blurSource = useActiveBlurSource(); // the mini player frosts the page like the bar does
+  const wide = useWide(); // a tablet held sideways: the mini player sits beside the tabs
   const [width, setWidth] = useState(0);
   // each name's width, measured once from hidden copies (a guess until then)
   const [labelW, setLabelW] = useState(() => SLOTS.map((s) => s.label.length * 8.5));
@@ -149,101 +151,119 @@ function FloatingTabBar({ state, navigateToTab }: TabBarProps) {
 
   // the bar would float over the keyboard and the message box while typing
   if (keyboardOpen) return null;
+  // the radio while a show is on (not on Friend or Write: it would cover the typing; not on Radio itself)
+  const mini = current !== 'chat' && current !== 'radio' && current !== 'write';
+  const bar = (
+    <>
+      {/* frosted: the open tab's content blurred behind it (each tab registers its BlurSource) */}
+    <BarGlass>
+      <View style={styles.row} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {/* hidden copies of the names, to measure them */}
+        <View style={styles.measure} pointerEvents="none">
+          {SLOTS.map((s, i) => (
+              <Text
+                key={s.route}
+                style={styles.label}
+                onLayout={(e) => {
+                  const w = Math.ceil(e.nativeEvent.layout.width);
+                  setLabelW((all) => (all[i] === w ? all : all.map((x, k) => (k === i ? w : x))));
+                }}
+              >
+                {s.label}
+              </Text>
+          ))}
+        </View>
+
+        {layout && (
+          <>
+            {/* the glass lens, with a sheen across its top */}
+            <Animated.View style={[styles.lensSpot, { transform: [{ translateX: v.left }] }]}>
+              <Animated.View style={[styles.lens, { width: v.width }]}>
+                <Sheen />
+              </Animated.View>
+            </Animated.View>
+
+            {SLOTS.map((s, i) => {
+              const route = state.routes.find((r) => r.name === s.route);
+              const focused = i === active;
+              const light = v.open[i].interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+              return (
+                <View key={s.route} style={StyleSheet.absoluteFill} pointerEvents="box-none">
+                  {/* Write keeps its shimmering ring while it isn't open, so the ＋ always stands out */}
+                  {s.route === 'write' && (
+                    <Animated.View
+                      pointerEvents="none"
+                      style={[styles.ring, { opacity: light, transform: [{ translateX: Animated.add(v.x[i], (ICON - ITEM) / 2) }] }]}
+                    >
+                      <ShimmerSweep w={ITEM} strength={0.22} round={ITEM / 2} />
+                    </Animated.View>
+                  )}
+                  {/* the icon: a light copy and a dark copy cross-fade as the pill arrives */}
+                  <Animated.View
+                    style={[
+                      styles.icon,
+                      // under the lens the icon is magnified, like through real glass
+                      { transform: [{ translateX: v.x[i] }, { scale: v.open[i].interpolate({ inputRange: [0, 1], outputRange: [1, MAGNIFY] }) }] },
+                    ]}
+                    pointerEvents="none"
+                  >
+                    <Animated.View style={[StyleSheet.absoluteFill, styles.center, { opacity: light }]}>
+                      <Ionicons name={s.icon} size={ICON} color={colors.text} />
+                    </Animated.View>
+                    <Animated.View style={[StyleSheet.absoluteFill, styles.center, { opacity: v.open[i] }]}>
+                      <Ionicons name={s.icon} size={ICON} color={colors.text} />
+                    </Animated.View>
+                  </Animated.View>
+                  {/* the name, riding next to the icon, fading in with the pill */}
+                  <Animated.Text
+                    style={[styles.label, styles.labelOn, { opacity: v.open[i], transform: [{ translateX: Animated.add(v.x[i], ICON + GAP) }] }]}
+                    numberOfLines={1}
+                    pointerEvents="none"
+                  >
+                    {s.label}
+                  </Animated.Text>
+                  {/* the touch area: the slot as it will be */}
+                  <Pressable
+                    onPress={() => {
+                      if (!route || focused) return;
+                      setTapped(i);
+                      tabTapped(s.label); // Settings → Privacy → Speed: tap → drawn
+                      setTimeout(() => navigateToTab(route.key), 16);
+                    }}
+                    accessibilityRole="tab"
+                    accessibilityLabel={s.label}
+                    accessibilityState={{ selected: focused }}
+                    style={[styles.touch, { left: layout[i].left, width: layout[i].width }]}
+                  />
+                </View>
+              );
+            })}
+          </>
+        )}
+      </View>
+    </BarGlass>
+    </>
+  );
+  // a wide screen: the tabs and the now-playing bar side by side, like Spotify on a tablet; a phone: stacked
+  if (wide)
+    return (
+      <View pointerEvents="box-none" style={[styles.wrap, styles.wideRow, { bottom: insets.bottom + 14 }]}>
+        <View style={{ flex: 1 }}>{bar}</View>
+        {mini && (
+          <View style={styles.miniBeside}>
+            <MiniPlayer blurTarget={blurSource} beside />
+          </View>
+        )}
+      </View>
+    );
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: insets.bottom + 14 }]}>
-      {/* the radio, docked above the tabs while a show is on (not on Friend or Write: it would cover the typing; not on Radio itself) */}
-      {current !== 'chat' && current !== 'radio' && current !== 'write' && (
+      {mini && (
         <View style={styles.mini}>
           <MiniPlayer blurTarget={blurSource} />
         </View>
       )}
-      {/* frosted: the open tab's content blurred behind it (each tab registers its BlurSource) */}
-      <BarGlass>
-        <View style={styles.row} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-          {/* hidden copies of the names, to measure them */}
-          <View style={styles.measure} pointerEvents="none">
-            {SLOTS.map((s, i) => (
-                <Text
-                  key={s.route}
-                  style={styles.label}
-                  onLayout={(e) => {
-                    const w = Math.ceil(e.nativeEvent.layout.width);
-                    setLabelW((all) => (all[i] === w ? all : all.map((x, k) => (k === i ? w : x))));
-                  }}
-                >
-                  {s.label}
-                </Text>
-            ))}
-          </View>
-
-          {layout && (
-            <>
-              {/* the glass lens, with a sheen across its top */}
-              <Animated.View style={[styles.lensSpot, { transform: [{ translateX: v.left }] }]}>
-                <Animated.View style={[styles.lens, { width: v.width }]}>
-                  <Sheen />
-                </Animated.View>
-              </Animated.View>
-
-              {SLOTS.map((s, i) => {
-                const route = state.routes.find((r) => r.name === s.route);
-                const focused = i === active;
-                const light = v.open[i].interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
-                return (
-                  <View key={s.route} style={StyleSheet.absoluteFill} pointerEvents="box-none">
-                    {/* Write keeps its shimmering ring while it isn't open, so the ＋ always stands out */}
-                    {s.route === 'write' && (
-                      <Animated.View
-                        pointerEvents="none"
-                        style={[styles.ring, { opacity: light, transform: [{ translateX: Animated.add(v.x[i], (ICON - ITEM) / 2) }] }]}
-                      >
-                        <ShimmerSweep w={ITEM} strength={0.22} round={ITEM / 2} />
-                      </Animated.View>
-                    )}
-                    {/* the icon: a light copy and a dark copy cross-fade as the pill arrives */}
-                    <Animated.View
-                      style={[
-                        styles.icon,
-                        // under the lens the icon is magnified, like through real glass
-                        { transform: [{ translateX: v.x[i] }, { scale: v.open[i].interpolate({ inputRange: [0, 1], outputRange: [1, MAGNIFY] }) }] },
-                      ]}
-                      pointerEvents="none"
-                    >
-                      <Animated.View style={[StyleSheet.absoluteFill, styles.center, { opacity: light }]}>
-                        <Ionicons name={s.icon} size={ICON} color={colors.text} />
-                      </Animated.View>
-                      <Animated.View style={[StyleSheet.absoluteFill, styles.center, { opacity: v.open[i] }]}>
-                        <Ionicons name={s.icon} size={ICON} color={colors.text} />
-                      </Animated.View>
-                    </Animated.View>
-                    {/* the name, riding next to the icon, fading in with the pill */}
-                    <Animated.Text
-                      style={[styles.label, styles.labelOn, { opacity: v.open[i], transform: [{ translateX: Animated.add(v.x[i], ICON + GAP) }] }]}
-                      numberOfLines={1}
-                      pointerEvents="none"
-                    >
-                      {s.label}
-                    </Animated.Text>
-                    {/* the touch area: the slot as it will be */}
-                    <Pressable
-                      onPress={() => {
-                        if (!route || focused) return;
-                        setTapped(i);
-                        tabTapped(s.label); // Settings → Privacy → Speed: tap → drawn
-                        setTimeout(() => navigateToTab(route.key), 16);
-                      }}
-                      accessibilityRole="tab"
-                      accessibilityLabel={s.label}
-                      accessibilityState={{ selected: focused }}
-                      style={[styles.touch, { left: layout[i].left, width: layout[i].width }]}
-                    />
-                  </View>
-                );
-              })}
-            </>
-          )}
-        </View>
-      </BarGlass>
+      {bar}
     </View>
   );
 }
@@ -274,6 +294,8 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 16, right: 16 },
   mini: { alignSelf: 'stretch' },
+  wideRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  miniBeside: { width: 420 },
   bar: { elevation: 10 },
   row: { height: ITEM + PAD * 2 },
   measure: { position: 'absolute', opacity: 0, flexDirection: 'row', top: -100 },

@@ -18,8 +18,8 @@ export const MINI_HEIGHT = 70;
 /** Bottom padding for a tab screen's list: room for the tab bar, plus the docked radio when it's showing. */
 export function useBottomSpace(): number {
   const { phase, miniCollapsed } = useRadioDock();
-  const inPanel = usePlayerInPanel();
-  return TAB_BAR_SPACE + (phase === 'onair' && !miniCollapsed && !inPanel ? MINI_HEIGHT : 0);
+  const wide = useWide(); // a wide screen: in the panel, or beside the tabs; never stacked on them
+  return TAB_BAR_SPACE + (phase === 'onair' && !miniCollapsed && !wide ? MINI_HEIGHT : 0);
 }
 
 /** A wide screen with the player panel open: the show is right there, no mini player. */
@@ -34,7 +34,8 @@ function usePlayerInPanel(): boolean {
  * cover, song, who's talking, ⏮ ⏯ ⏭, and a thin progress line. Tap it to open the full Radio,
  * swipe it down to fold it into a small round cover; tap that to bring it back.
  */
-export function MiniPlayer({ blurTarget }: { blurTarget?: BlurTarget | null } = {}) {
+/** `beside`: next to the tabs on a wide screen (like Spotify on a tablet), not stacked on top of them. */
+export function MiniPlayer({ blurTarget, beside = false }: { blurTarget?: BlurTarget | null; beside?: boolean } = {}) {
   const { phase, show, current, index, paused, speaking, progress, togglePause, skip, previous, miniCollapsed, setMiniCollapsed } =
     useRadio();
   const swipe = useRef(
@@ -51,7 +52,7 @@ export function MiniPlayer({ blurTarget }: { blurTarget?: BlurTarget | null } = 
 
   if (miniCollapsed) {
     return (
-      <View style={styles.bubbleRow} pointerEvents="box-none">
+      <View style={[styles.bubbleRow, beside && { marginBottom: 0 }]} pointerEvents="box-none">
         <PressScale onPress={() => setMiniCollapsed(false)} scaleTo={0.9} accessibilityLabel="Show the radio player">
           <Glass radius={26} style={styles.bubble}>
             {current.track.image ? (
@@ -75,7 +76,7 @@ export function MiniPlayer({ blurTarget }: { blurTarget?: BlurTarget | null } = 
       <View {...swipe.panHandlers}>
       {/* frosted like the tab bar under it when the page can be blurred: on plain glass the journal's text
           showed through, right behind the display's letters */}
-      <Shell target={blurTarget ?? null}>
+      <Shell target={blurTarget ?? null} beside={beside}>
         <Pressable style={styles.main} onPress={() => openPlayer()} accessibilityLabel="Open the radio">
           {current.track.image ? (
             // the real cover (dithered into the display's dots it looked like a broken TV, Arda said)
@@ -111,13 +112,14 @@ export function MiniPlayer({ blurTarget }: { blurTarget?: BlurTarget | null } = 
   );
 }
 
-function Shell({ target, children }: { target: BlurTarget | null; children: React.ReactNode }) {
+function Shell({ target, beside, children }: { target: BlurTarget | null; beside: boolean; children: React.ReactNode }) {
+  const style = [styles.bar, beside && styles.barBeside];
   return target ? (
-    <FrostedGlass target={target} radius={radius.md} style={styles.bar}>
+    <FrostedGlass target={target} radius={radius.md} style={style}>
       {children}
     </FrostedGlass>
   ) : (
-    <Glass radius={radius.md} style={styles.bar}>
+    <Glass radius={radius.md} style={style}>
       {children}
     </Glass>
   );
@@ -137,6 +139,7 @@ const styles = StyleSheet.create({
   bubbleCover: { width: 44, height: 44, borderRadius: 22 },
   bubbleIcon: { position: 'absolute', right: 4, bottom: 4 },
   bar: { flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 6, paddingVertical: 8, marginBottom: 10 },
+  barBeside: { marginBottom: 0 }, // in a row with the tabs, level with them
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   cover: { width: 42, height: 42, borderRadius: 10 },
   coverEmpty: { backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
