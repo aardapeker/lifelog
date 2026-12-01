@@ -361,6 +361,7 @@ export const transferTo = (device: string) =>
  * Lifelog is on screen) opens the first track in Spotify.
  */
 export async function playTracks(uris: string[]): Promise<void> {
+  own();
   // the direct line first: the Spotify app on this phone plays it, no servers in between
   if (await remoteReady()) {
     await SpotifyRemote!.switchToPhone().catch(() => {});
@@ -457,7 +458,17 @@ export async function remoteReady(showAuth = AppState.currentState === 'active')
 }
 let lastRemoteError: string | null = null;
 
+/*
+ * Lifelog's own commands to Spotify (play, pause, resume, seek), timed: the radio follows a pause you make in
+ * Spotify (its app, the lock screen, headphones), and must not mistake its own pause before a talk for yours.
+ */
+let ownAt = 0;
+const own = () => void (ownAt = Date.now());
+/** How long since Lifelog last told Spotify to play, pause, resume or seek. */
+export const sinceOwnCommand = () => Date.now() - ownAt;
+
 export async function pausePlayback(): Promise<void> {
+  own();
   // no reconnecting first: a pause must go out right away (a lock-screen ⏸ freezes the app soon after),
   // so it's the connected remote, else the Web API
   if (SpotifyRemote?.isConnected()) return void (await SpotifyRemote.pause());
@@ -471,12 +482,14 @@ export async function repeatOff(): Promise<void> {
 }
 
 export async function resumePlayback(): Promise<void> {
+  own();
   if (await remoteReady(false)) return void (await SpotifyRemote!.resume());
   await api('/me/player/play', { method: 'PUT' });
 }
 
 /** Jumps to a spot in the song that's playing (the progress bar). */
 export async function seekTo(ms: number): Promise<void> {
+  own();
   if ((await remoteReady(false)) && typeof SpotifyRemote!.seekTo === 'function') return void (await SpotifyRemote!.seekTo(ms));
   await api(`/me/player/seek?position_ms=${Math.max(0, Math.round(ms))}`, { method: 'PUT' });
 }

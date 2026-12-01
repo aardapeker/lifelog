@@ -23,6 +23,7 @@ import {
   repeatOff,
   resumePlayback,
   sameTrack,
+  sinceOwnCommand,
   savePlaylist,
   isPlayable,
   seekTo,
@@ -33,6 +34,7 @@ import {
 import { stationByKey, withVoices, type Lang, type Persona, type VoiceChoices } from './stations';
 import { banSong, bannedSongs, getRadioPrefs, likedSongs, rememberPlayed, toggleLiked } from './songMemory';
 import { onRadioCommand, publishToWidget } from '../widget/radioBridge';
+import { onPlayerState } from '../../modules/spotify-remote';
 import { clearClips, keepSample, playable, playClip, preferVoiceModel, pruneShowVoices, sampleFile, showVoiceFile, skipTalk, synthesize, type Talking } from './tts';
 
 /** A song's intro loops under a longer intro talk when it's at least this long… */
@@ -748,8 +750,44 @@ function useRadioEngine() {
     }
   };
 
+  /*
+   * ⏸ in Spotify (its app, the lock screen, headphones) during a song pauses the show too: the song's end timer
+   * stops, so the hosts don't start talking over a paused song, and the player shows ▶. ▶ in Spotify carries it
+   * on from where the song is. The radio's own pauses and seeks (just before a talk, the progress bar) echo
+   * back as events too: those are ignored. Talks are Lifelog's own sound, so only a song's pause counts.
+   */
+  const pausedInSpotify = useRef(false);
+  useEffect(() => {
+    if (phase !== 'onair') return;
+    const sub = onPlayerState((st) => {
+      const l = live.current;
+      const slot = l.show?.slots[l.index];
+      if (!slot || l.speaking || l.overlapping || l.startedAt === 0) return; // only during a song
+      if (sinceOwnCommand() < 2500) return; // the radio's own play / pause / seek, echoing back
+      if (st.uri !== slot.track.uri && st.name !== slot.track.name) return; // another song: the heartbeat catches up
+      if (st.paused && !l.paused) {
+        pausedInSpotify.current = true;
+        l.paused = true;
+        setPaused(true);
+        setOnAirPlaying(false);
+        if (endTimer.current) clearTimeout(endTimer.current.timer);
+        endTimer.current = null;
+        breadcrumb('radio: paused in Spotify');
+      } else if (!st.paused && l.paused && pausedInSpotify.current) {
+        pausedInSpotify.current = false;
+        l.paused = false;
+        setPaused(false);
+        setOnAirPlaying(true);
+        timing.current = { checkedAt: Date.now(), endsAt: Date.now() + Math.max(0, st.durationMs - st.positionMs) }; // the end moved on by the pause
+        breadcrumb('radio: resumed in Spotify');
+      }
+    });
+    return () => sub?.remove();
+  }, [phase]);
+
   const togglePause = async () => {
     const l = live.current;
+    pausedInSpotify.current = false; // from here on it's Lifelog's pause (or play)
     if (!l.paused) {
       l.paused = true;
       setPaused(true);
@@ -784,6 +822,7 @@ function useRadioEngine() {
     shush();
     live.current.speaking = false;
     live.current.paused = false;
+    pausedInSpotify.current = false;
     if (!withTalk) live.current.talked = i;
     else if (live.current.talked === i) live.current.talked = i - 1; // the tape's mic marker: hear that talk again
     setPaused(false);
