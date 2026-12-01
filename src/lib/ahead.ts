@@ -1,4 +1,5 @@
 import * as Notifications from 'expo-notifications';
+import { unwrapMessages } from './replyText';
 import { cancelNotify, notify } from './notify';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { digestTimeOn, getAutonomySettings } from './autonomySettings';
@@ -106,8 +107,8 @@ async function writeAhead(
         )
         .join('\n'),
   });
-  const { messages } = parseJsonReply<{ messages?: string[] }>(reply);
-  if (!messages?.length) return 0;
+  const messages = unwrapMessages(parseJsonReply<unknown>(reply)); // however the model wrapped them (lib/replyText)
+  if (!messages.length) return 0;
 
   await cancelPending(db, 'ahead');
   let scheduled = 0;

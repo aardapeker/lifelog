@@ -7,6 +7,7 @@ import { aboutUser, renderNotes, REFERENCES } from './context';
 import { getSetting, setSetting } from './db';
 import { formatDate, recentNotes } from './notes';
 import { weekStart } from './recap';
+import { repairWrapped, unwrapMessages } from './replyText';
 
 /*
  * Check-ins: the friend messages you at your break time.
@@ -142,11 +143,12 @@ export async function planCheckins(db: SQLiteDatabase): Promise<number> {
         `Recent entries:\n${renderNotes(recent) || '(none yet)'}\n\nSlots:\n` +
         slots.map((sl, i) => `${i + 1}. ${formatDate(sl.at)}, break during the ${sl.shift} shift`).join('\n'),
     });
-    const { messages } = parseJsonReply<{ messages?: string[] }>(reply);
+    // the messages, however the model wrapped them (it once sent them all as one JSON-wrapped string: lib/replyText)
+    const messages = unwrapMessages(parseJsonReply<unknown>(reply));
 
     let scheduled = 0;
     for (const [i, slot] of slots.entries()) {
-      const body = messages?.[i]?.trim();
+      const body = messages[i]?.trim();
       if (!body) continue;
       const id = await notify({ title: 'Lifelog', body, data: { kind: 'checkin' }, at: slot.at, channelId: CHANNEL });
       await db.runAsync(
@@ -168,6 +170,7 @@ export async function planCheckins(db: SQLiteDatabase): Promise<number> {
 
 /** Check-ins whose time has passed show up in the chat as messages from your friend. */
 export async function deliverDue(db: SQLiteDatabase): Promise<number> {
+  await repairWrappedOnce(db);
   const due = await db.getAllAsync<{ id: number; fire_at: number; body: string; kind: string }>(
     'SELECT id, fire_at, body, kind FROM checkins WHERE delivered = 0 AND fire_at <= ? ORDER BY fire_at',
     Date.now(),
@@ -181,6 +184,29 @@ export async function deliverDue(db: SQLiteDatabase): Promise<number> {
     });
   }
   return due.length;
+}
+
+/**
+ * Once: a message saved as the model's raw wrapped JSON (the Check-in of Dec 1, 2026, and any pending check-in
+ * like it) gets its real messages back, one paragraph each.
+ */
+async function repairWrappedOnce(db: SQLiteDatabase): Promise<void> {
+  if ((await getSetting(db, 'fix.wrappedReplies', '')) === '1') return;
+  try {
+    const rows = await db.getAllAsync<{ id: number; content: string }>(
+      `SELECT id, content FROM messages WHERE role = 'assistant' AND (content LIKE '[{%' OR content LIKE '{"%')`,
+    );
+    for (const r of rows) {
+      const fixed = repairWrapped(r.content);
+      if (fixed) await db.runAsync('UPDATE messages SET content = ? WHERE id = ?', fixed, r.id);
+    }
+    const pending = await db.getAllAsync<{ id: number; body: string }>(`SELECT id, body FROM checkins WHERE delivered = 0 AND (body LIKE '[{%' OR body LIKE '{"%')`);
+    for (const c of pending) {
+      const fixed = repairWrapped(c.body);
+      if (fixed) await db.runAsync('UPDATE checkins SET body = ? WHERE id = ?', fixed, c.id);
+    }
+    await setSetting(db, 'fix.wrappedReplies', '1');
+  } catch {} // best effort: tried again next time
 }
 
 /**
