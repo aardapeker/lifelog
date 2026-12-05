@@ -1,6 +1,7 @@
 import { Inter_400Regular, Inter_400Regular_Italic, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 import { mainWidth, PANEL_WIDTH, setAppWidth, usePanelOpen, WIDE } from '../lib/appWidth';
 import { OnAirView } from './onair';
+import { BugReporter } from '../components/BugReporter';
 import { LayoutAnimation, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { loadLateFonts } from '../lib/lateFonts';
 import { openWrite } from '../lib/write';
@@ -178,6 +179,8 @@ export default function RootLayout() {
       </Shell>
       {/* every popup in the app (lib/dialog's showAlert) */}
       <DialogHost />
+      {/* 🐞 shake (or Settings → Privacy) to report a bug to your Notion */}
+      <BugReporter />
       </LockGate>
       </RadioProvider>
     </SQLiteProvider>

@@ -81,6 +81,8 @@ import { getCinemas, setCinemas } from '../../lib/cinemaDeals';
 import { embed, indexPending, indexStats } from '../../lib/embeddings';
 import { getKey, maskKey, setKey, type Provider } from '../../lib/keys';
 import { getCrashToken, sendCrash, setCrashToken } from '../../lib/crashReport';
+import { BUG_DATABASE, getBugToken, setBugToken } from '../../lib/bugReport';
+import { openBugReport, refreshShake } from '../../components/BugReporter';
 import { useBottomSpace } from '../../components/MiniPlayer';
 import { colors, inputColors, fonts, radius, TAB_BAR_SPACE, frost, glassField } from '../../lib/theme';
 import { showAlert } from '../../lib/dialog';
@@ -1205,6 +1207,48 @@ function SpeedSection() {
   );
 }
 
+/** 🐞 Bug reports to your Notion: shake the phone anywhere, Claude picks them up on Mon, Wed and Fri. */
+function BugReportSection() {
+  const [saved, setSaved] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [status, run] = useStatus();
+  useEffect(() => {
+    getBugToken().then(setSaved).catch(() => {});
+  }, []);
+  const save = () =>
+    run(async () => {
+      await setBugToken(draft);
+      setSaved(draft.trim() || null);
+      setDraft('');
+      refreshShake();
+      return draft.trim() ? 'Saved. Shake the phone on any screen to report a bug.' : 'Removed. Shaking does nothing now.';
+    });
+  return (
+    <Section
+      title="Bug reports"
+      hint={`Shake the phone on any screen: Lifelog takes a screenshot and asks what went wrong, then files it in the "${BUG_DATABASE}" database in your Notion. Claude checks it on Monday, Wednesday and Friday nights, fixes what it can and asks you before pushing. Setup: on notion.so/profile/integrations make an internal integration and copy its secret here; then in Notion open "${BUG_DATABASE}", ⋯ → Connections, and add it.`}
+    >
+      <Text style={styles.hint}>{saved ? `Token saved: ${maskKey(saved)}` : 'No token: shaking does nothing.'}</Text>
+      <TextInput
+        style={styles.input}
+        placeholder={saved ? 'Paste a new secret to replace it' : 'ntn_…'}
+        placeholderTextColor={colors.muted}
+        value={draft}
+        onChangeText={setDraft}
+        secureTextEntry
+        autoCapitalize="none"
+        autoCorrect={false}
+        {...inputColors}
+      />
+      <View style={styles.row}>
+        <PillButton label="Save" onPress={save} />
+        {saved && <PillButton label="Report a bug" onPress={() => openBugReport(false)} ghost />}
+      </View>
+      <StatusLine status={status} />
+    </Section>
+  );
+}
+
 /** Crash reports filed to GitHub by themselves, so Claude reads them without screenshots. */
 function CrashReportSection() {
   const [saved, setSaved] = useState<string | null>(null);
@@ -1599,6 +1643,7 @@ export default function SettingsScreen() {
           <StatusLine status={indexStatus} />
         </Section>
         <SpeedSection />
+        <BugReportSection />
         <CrashReportSection />
         <WidgetAndExport />
         </>
