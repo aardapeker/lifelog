@@ -71,8 +71,7 @@ export default function InboxScreen() {
         data={items ?? []}
         keyExtractor={(i) => String(i.id)}
         contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 40, gap: 10 }}
-        onScroll={swipe.onScroll}
-        scrollEventThrottle={32}
+        {...swipe.scroll}
         ListEmptyComponent={
           items ? (
             <Text style={styles.empty}>Nothing yet. Check-ins, Reads, day-off plans and radio news land here.</Text>

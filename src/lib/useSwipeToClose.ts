@@ -13,7 +13,12 @@ import { usePanGesture } from 'react-native-gesture-handler';
  * don't scroll (the top bar) could be swiped. A native pan runs alongside the scroll view instead.
  *
  * Use: wrap the screen's Animated.View (with `style`) in <GestureDetector gesture={swipe.gesture}>, and give its
- * scroll view (Gesture Handler's ScrollView) `simultaneousWith={swipe.gesture}` and `onScroll={swipe.onScroll}`.
+ * scroll view (Gesture Handler's ScrollView) `simultaneousWith={swipe.gesture}` and `{...swipe.scroll}`.
+ *
+ * Where the page is matters: a flick back up to the top often sent its last scroll event just before the top
+ * (events come every few frames), so the page still "wasn't at the top" and a swipe down only stretched it,
+ * until you scrolled down and up again. So the end of every drag and of every fling also says where it
+ * stopped, and Android's stretch at the top is off (it fought the swipe, like Spotify's player has none).
  * A sheet that stays mounted (a Modal) calls `reset` when it opens again, or it would still be pulled down.
  */
 export function useSwipeToClose(close: () => void, blocked: () => boolean = () => false) {
@@ -52,17 +57,28 @@ export function useSwipeToClose(close: () => void, blocked: () => boolean = () =
     },
   });
 
+  const track = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrollY.current = Math.max(0, e.nativeEvent.contentOffset.y);
+    // the page scrolled mid-drag (dragged back up past the start): it's a scroll now, and the page goes home
+    if (scrollY.current > 1 && armed.current) {
+      armed.current = false;
+      home();
+    }
+  };
+
   return {
     gesture,
     style: { transform: [{ translateY: pull }] },
-    onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      scrollY.current = e.nativeEvent.contentOffset.y;
-      // the page scrolled mid-drag (dragged back up past the start): it's a scroll now, and the page goes home
-      if (scrollY.current > 1 && armed.current) {
-        armed.current = false;
-        home();
-      }
+    /** Spread on the scroll view: where the page is, after every move, drag and fling. */
+    scroll: {
+      onScroll: track,
+      onScrollEndDrag: track,
+      onMomentumScrollEnd: track,
+      scrollEventThrottle: 16,
+      overScrollMode: 'never' as const,
     },
+    /** For a scroll view with its own onScroll: call this in it too. */
+    onScroll: track,
     reset: () => {
       pull.setValue(0);
       scrollY.current = 0;

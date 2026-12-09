@@ -221,7 +221,7 @@ function BedPicker({ station, picked, onAdded, onClose }: { station: Station; pi
       <Text style={styles.hint}>Pick tracks without singing: the hosts talk over them. Tap one to hear 30 seconds.</Text>
       {err && <Text style={styles.err}>{err}</Text>}
       {busy && <ActivityIndicator color={colors.text} style={{ marginTop: 16 }} />}
-      <ScrollView simultaneousWith={swipe.gesture} contentContainerStyle={{ gap: 4, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" onScroll={swipe.onScroll} scrollEventThrottle={32}>
+      <ScrollView simultaneousWith={swipe.gesture} contentContainerStyle={{ gap: 4, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" {...swipe.scroll}>
         {results?.map((t) => {
           const playing = pv.is(String(t.id));
           const has = added.has(t.id);

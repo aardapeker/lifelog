@@ -46,7 +46,7 @@ export default function PlaylistScreen() {
       </View>
 
       {show ? (
-        <ScrollView simultaneousWith={swipe.gesture} contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + (inPanel ? 40 : 130) }]} onScroll={swipe.onScroll} scrollEventThrottle={32}>
+        <ScrollView simultaneousWith={swipe.gesture} contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + (inPanel ? 40 : 130) }]} {...swipe.scroll}>
           {phase === 'done' && <Text style={styles.hint}>Tap a song to play the show again from there.</Text>}
           {show.slots.map((s, i) => {
             const now = i === index && phase === 'onair';

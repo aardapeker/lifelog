@@ -125,7 +125,7 @@ export default function ShowScreen() {
           <IconButton icon={h.kept ? 'bookmark' : 'bookmark-outline'} label={h.kept ? 'Unsave the show' : 'Save the show'} onPress={() => keepShow(h.id, !h.kept)} />
         </View>
 
-        <ScrollView simultaneousWith={swipe.gesture} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]} onScroll={swipe.onScroll} scrollEventThrottle={32}>
+        <ScrollView simultaneousWith={swipe.gesture} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]} {...swipe.scroll}>
           {/* the show: its cover, name, station, when, how far you got */}
           <View style={styles.hero}>
             {cover ? <Image source={{ uri: cover }} style={styles.cover} /> : <View style={styles.cover} />}

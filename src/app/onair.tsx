@@ -162,12 +162,12 @@ export function OnAirView({ panel = false }: { panel?: boolean }) {
         simultaneousWith={swipe.gesture} // swipe down to close works on the whole page, not just the top bar
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 74, paddingBottom: insets.bottom + 40 }]}
         scrollEnabled={!dragging}
+        {...swipe.scroll}
         onScroll={(e) => {
           swipe.onScroll(e);
           setScrolled(e.nativeEvent.contentOffset.y > 12);
           atTop.current = e.nativeEvent.contentOffset.y < 4;
         }}
-        scrollEventThrottle={32}
       >
         {phase === 'building' && <BuildProgress steps={steps} station={station} />}
 

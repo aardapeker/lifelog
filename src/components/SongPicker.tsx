@@ -251,8 +251,7 @@ export function SongPicker({
               keyExtractor={(p) => String(p.id)}
               keyboardShouldPersistTaps="handled"
               style={styles.list}
-              onScroll={swipe.onScroll}
-              scrollEventThrottle={32}
+              {...swipe.scroll}
               renderItem={({ item }) => (
                 <Pressable onPress={() => openPlaylist(item)} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]} accessibilityRole="button" accessibilityLabel={`Open ${item.title}, ${item.songs} songs`}>
                   {item.cover ? <Image source={{ uri: item.cover }} style={styles.cover} /> : <View style={[styles.cover, styles.noCover]} />}
@@ -285,8 +284,7 @@ export function SongPicker({
                 data={plSongs ?? []}
                 keyExtractor={(t) => String(t.id)}
                 style={styles.list}
-                onScroll={swipe.onScroll}
-                scrollEventThrottle={32}
+                {...swipe.scroll}
                 renderItem={({ item }) => {
                   const st = dzState.get(item.id);
                   const key = `dz${item.id}`;
@@ -325,8 +323,7 @@ export function SongPicker({
             keyExtractor={(t) => t.id}
             keyboardShouldPersistTaps="handled"
             style={styles.list}
-            onScroll={swipe.onScroll}
-            scrollEventThrottle={32}
+            {...swipe.scroll}
             renderItem={({ item }) => (
               <Pressable onPress={() => pick(item)} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]} accessibilityRole="button" accessibilityLabel={`${isIn(item) ? 'Added' : 'Add'} ${item.name} by ${item.artist}`}>
                 {/* the cover plays a preview; the rest of the row adds the song */}
