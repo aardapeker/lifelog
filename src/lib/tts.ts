@@ -459,7 +459,7 @@ export function wav(pcm: Uint8Array, rate: number): Uint8Array {
 }
 
 /** done: true if it finished, false if stopped. at: how far into the clip (0…1), for the booth's teleprompter. */
-export type Talking = { done: Promise<boolean>; stop: () => void; at?: () => number };
+export type Talking = { done: Promise<boolean>; stop: () => void; at?: () => number; refocus?: () => void };
 
 /**
  * Plays a voice clip and reports when it's over. Three ways to notice the end, because on
@@ -468,6 +468,16 @@ export type Talking = { done: Promise<boolean>; stop: () => void; at?: () => num
  * the clip's length worked out from the file size, so a show can never hang after a talk.
  */
 /** `duck`: ask Android to turn other audio (Spotify) down while this plays, for talking over a song's end. */
+/** How long a voice clip is, from its file's size (24 kHz, 16-bit mono: 48,000 bytes a second after the 44-byte header). */
+export function clipSeconds(uri: string): number | null {
+  try {
+    const size = new File(uri).size ?? 0;
+    return size > 44 ? Math.max(1, (size - 44) / 48000) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function playClip(uri: string, duck = false, volume = 1): Talking {
   const player = createAudioPlayer(uri);
   player.volume = volume; // matched to the song next to it (a quiet old record gets a softer voice)
@@ -476,14 +486,7 @@ export function playClip(uri: string, duck = false, volume = 1): Talking {
   let over = false;
   let started = false;
   let startedAt = 0;
-  // 24 kHz, 16-bit mono: 48,000 bytes a second (after the 44-byte header)
-  const seconds = (() => {
-    try {
-      return Math.max(1, ((new File(uri).size ?? 0) - 44) / 48000);
-    } catch {
-      return 60;
-    }
-  })();
+  const seconds = clipSeconds(uri) ?? 60;
   const end = (finished: boolean) => {
     if (over) return;
     over = true;
@@ -527,6 +530,17 @@ export function playClip(uri: string, duck = false, volume = 1): Talking {
         player.pause();
       } catch {}
       end(false);
+    },
+    // Spotify starting after the voice takes Android's audio focus and plays at full volume under it; asking
+    // for the focus again (a pause and play too short to hear) turns it back down
+    refocus: () => {
+      if (over) return;
+      radioAudioMode(true).finally(() => {
+        try {
+          player.pause();
+          player.play();
+        } catch {}
+      });
     },
     at: () => {
       if (over) return 1;

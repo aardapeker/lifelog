@@ -35,12 +35,10 @@ import { stationByKey, withVoices, type Lang, type Persona, type VoiceChoices } 
 import { banSong, bannedSongs, getRadioPrefs, likedSongs, rememberPlayed, toggleLiked } from './songMemory';
 import { onRadioCommand, publishToWidget } from '../widget/radioBridge';
 import { onPlayerState, type RemoteState } from '../../modules/spotify-remote';
-import { clearClips, keepSample, playable, playClip, preferVoiceModel, pruneShowVoices, sampleFile, showVoiceFile, skipTalk, synthesize, type Talking } from './tts';
+import { clearClips, clipSeconds, keepSample, playable, playClip, preferVoiceModel, pruneShowVoices, sampleFile, showVoiceFile, skipTalk, synthesize, type Talking } from './tts';
 
-/** A song's intro loops under a longer intro talk when it's at least this long… */
-const INTRO_LOOP_MIN_MS = 8000;
-/** …starting over this long before the first sung line. */
-const INTRO_LOOP_EARLY_MS = 1200;
+/** An intro talk ends this long before the singing comes in (like a DJ "hitting the post"). */
+const POST_MS = 600;
 const HISTORY_KEY = 'radio.history';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const VOICED_SHOWS = 3; // the newest shows keep their voices (~20 MB each), so playing them again is free
@@ -361,45 +359,74 @@ function useRadioEngine() {
     const talk = s.slots[i].talk;
     if (!live.current.voice || !talk.length || live.current.talked === i) return start();
     if (s.slots[i].intro) {
-      // a DJ moment at the START: the song begins right away and the hosts talk over its intro, Spotify ducked
+      // a DJ moment at the START, timed like a real DJ "hitting the post": the hosts finish just as the singing
+      // comes in (the synced lyrics say when). A short talk starts partway into the intro; a long one starts in
+      // the quiet and the song comes in under it at the right moment. (It used to loop the intro under a long
+      // talk, which sounded odd now and then.)
       prepare(i);
       (async () => {
         const uri = await withTimeout(clips.current.get(i) ?? Promise.resolve(null), 300);
-        start();
-        if (!uri) return; // not voiced in time: the song just plays, nobody waits at the start of a song
-        // the voice waits until Spotify really plays: if it went first, Spotify starting would take the
-        // audio back and the music wouldn't be turned down under the voice
-        let at = { ms: 0, when: Date.now() }; // where the song was, and when we looked
-        for (let k = 0; ; k++) {
-          await waitMs(500);
-          if (live.current.index !== i || live.current.paused || k >= 12) return;
-          const p = await playbackState().catch(() => null);
-          if (p?.isPlaying && sameTrack(p.track, s.slots[i].track)) {
-            at = { ms: p.progressMs, when: Date.now() };
-            break;
-          }
-        }
-        setSpeaking(true);
-        const t = playClip(uri, true, voiceVolume(s.slots[i].facts?.gain));
-        talking.current = t;
-        // a DJ's loop: while they're still talking, the instrumental intro starts over just before the
-        // singing comes in, so a longer talk never talks over the vocals (the heartbeat keeps time with the screen off)
+        if (!uri) return start(); // not voiced in time: the song just plays, nobody waits at the start of a song
         const introMs = (s.slots[i].facts?.introSec ?? 0) * 1000;
-        let talkingOver = true;
-        if (introMs >= INTRO_LOOP_MIN_MS)
-          (async () => {
-            while (talkingOver) {
-              await waitMs(250);
-              const l = live.current;
-              if (!talkingOver || l.index !== i || l.paused) return;
-              if (at.ms + (Date.now() - at.when) >= introMs - INTRO_LOOP_EARLY_MS) {
-                await seekTo(0).catch(() => {});
-                at = { ms: 0, when: Date.now() };
-              }
+        const talkMs = (clipSeconds(uri) ?? 0) * 1000;
+        const timed = introMs > 0 && talkMs > 0;
+        const gain = voiceVolume(s.slots[i].facts?.gain);
+        const here = () => live.current.show === s && live.current.index === i && !live.current.paused;
+        // where the song should be so the talk ends POST_MS before the singing
+        const songShouldBe = (left: number) => introMs - POST_MS - left;
+        /** Waits until Spotify really plays this song: where it is, or null if it never did. */
+        const songPlaying = async () => {
+          for (let k = 0; k < 12; k++) {
+            await waitMs(500);
+            if (!here()) return null;
+            const p = await playbackState().catch(() => null);
+            if (p?.isPlaying && sameTrack(p.track, s.slots[i].track)) return { ms: p.progressMs, when: Date.now() };
+          }
+          return null;
+        };
+        let t: Talking;
+        if (timed && talkMs + POST_MS > introMs) {
+          // a long talk: it starts in the quiet, and the song starts when what's left of it fits the intro
+          live.current.speaking = true;
+          setSpeaking(true);
+          talking.current?.stop();
+          await withTimeout(pausePlayback(), 3000); // the quiet: a song still on (after ⏭ mid-song) stops first
+          if (!here()) return;
+          t = playClip(uri, true, gain);
+          talking.current = t;
+          const left = () => (1 - (t.at?.() ?? 0)) * talkMs;
+          while (left() > introMs - POST_MS) {
+            await waitMs(100);
+            if (!here() || talking.current !== t) return; // paused, skipped or another show
+          }
+          start(); // the song, under the voice
+          setSpeaking(true); // the hosts are still on: the screen says so
+          const at = await songPlaying();
+          if (at && talking.current === t) {
+            t.refocus?.(); // Spotify came in after the voice: turn it down under the hosts again
+            // Spotify took its time to start: catch up, so the singing still comes in as the talk ends
+            const off = songShouldBe(left()) - (at.ms + Date.now() - at.when);
+            if (Math.abs(off) > 600) await seekTo(Math.max(0, songShouldBe(left()))).catch(() => {});
+          }
+        } else {
+          // a short talk (or no timing known): the song starts, and the voice comes in when it fits
+          start();
+          const at = await songPlaying();
+          if (!at) return;
+          if (timed) {
+            const wait = songShouldBe(talkMs) - (at.ms + Date.now() - at.when);
+            const until = Date.now() + wait;
+            while (Date.now() < until) {
+              await waitMs(100);
+              if (!here()) return;
             }
-          })();
+          }
+          if (!here()) return;
+          setSpeaking(true);
+          t = playClip(uri, true, gain); // after Spotify started, so the music is turned down under the voice
+          talking.current = t;
+        }
         await t.done;
-        talkingOver = false;
         if (talking.current === t) talking.current = null;
         setSpeaking(false);
       })();
