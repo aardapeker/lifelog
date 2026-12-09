@@ -34,7 +34,7 @@ import {
 import { stationByKey, withVoices, type Lang, type Persona, type VoiceChoices } from './stations';
 import { banSong, bannedSongs, getRadioPrefs, likedSongs, rememberPlayed, toggleLiked } from './songMemory';
 import { onRadioCommand, publishToWidget } from '../widget/radioBridge';
-import { onPlayerState } from '../../modules/spotify-remote';
+import { onPlayerState, type RemoteState } from '../../modules/spotify-remote';
 import { clearClips, keepSample, playable, playClip, preferVoiceModel, pruneShowVoices, sampleFile, showVoiceFile, skipTalk, synthesize, type Talking } from './tts';
 
 /** A song's intro loops under a longer intro talk when it's at least this long… */
@@ -759,20 +759,38 @@ function useRadioEngine() {
   const pausedInSpotify = useRef(false);
   useEffect(() => {
     if (phase !== 'onair') return;
+    let latest: RemoteState | null = null; // Spotify's newest word, to check a pause still holds
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const sameSong = (st: RemoteState, slot: { track: { uri: string; name: string } }) => st.uri === slot.track.uri || st.name === slot.track.name;
     const sub = onPlayerState((st) => {
+      latest = st;
       const l = live.current;
       const slot = l.show?.slots[l.index];
       if (!slot || l.speaking || l.overlapping || l.startedAt === 0) return; // only during a song
       if (sinceOwnCommand() < 2500) return; // the radio's own play / pause / seek, echoing back
-      if (st.uri !== slot.track.uri && st.name !== slot.track.name) return; // another song: the heartbeat catches up
+      if (!sameSong(st, slot)) return; // another song: the heartbeat catches up
       if (st.paused && !l.paused) {
-        pausedInSpotify.current = true;
-        l.paused = true;
-        setPaused(true);
-        setOnAirPlaying(false);
-        if (endTimer.current) clearTimeout(endTimer.current.timer);
-        endTimer.current = null;
-        breadcrumb('radio: paused in Spotify');
+        // Spotify also says "paused" for a moment while a song loads (on mobile data that's well after the
+        // radio's own play command) and when a song runs out. Taking those for your ⏸ froze the show: no more
+        // talks, and Spotify's autoplay took over after the song. So: not while the song is starting or ending,
+        // and only a pause that still holds a moment later counts.
+        if (Date.now() - l.startedAt < 8000) return;
+        if (st.durationMs && st.durationMs - st.positionMs < 4000) return;
+        if (pending) clearTimeout(pending);
+        pending = setTimeout(() => {
+          pending = null;
+          const now = live.current;
+          const s2 = now.show?.slots[now.index];
+          if (!latest?.paused || !s2 || !sameSong(latest, s2) || now.paused || now.speaking || now.overlapping) return;
+          if (sinceOwnCommand() < 2500) return;
+          pausedInSpotify.current = true;
+          now.paused = true;
+          setPaused(true);
+          setOnAirPlaying(false);
+          if (endTimer.current) clearTimeout(endTimer.current.timer);
+          endTimer.current = null;
+          breadcrumb('radio: paused in Spotify');
+        }, 1500);
       } else if (!st.paused && l.paused && pausedInSpotify.current) {
         pausedInSpotify.current = false;
         l.paused = false;
@@ -782,7 +800,10 @@ function useRadioEngine() {
         breadcrumb('radio: resumed in Spotify');
       }
     });
-    return () => sub?.remove();
+    return () => {
+      sub?.remove();
+      if (pending) clearTimeout(pending);
+    };
   }, [phase]);
 
   const togglePause = async () => {
