@@ -94,10 +94,12 @@ export const fame = (rank: number | null | undefined): 'big hit' | 'well known' 
 /** 245 → "4:05" */
 export const trackTime = (sec: number | null | undefined) => (sec ? `${Math.floor(sec / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}` : null);
 
+/** Deezer gives an artist without a photo an empty link (".../images/artist//500x500-…"): that's no photo. */
+const realPicture = (url?: string | null) => (url && !url.includes('/artist//') ? url : null);
 const artistOf = (a: Raw): DzArtist => ({
   id: a.id,
   name: a.name,
-  picture: a.picture_big ?? a.picture_medium ?? null,
+  picture: realPicture(a.picture_big ?? a.picture_medium),
   fans: a.nb_fan ?? 0,
   albums: a.nb_album ?? 0,
   link: a.link ?? `https://www.deezer.com/artist/${a.id}`,

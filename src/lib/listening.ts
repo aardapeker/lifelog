@@ -191,10 +191,22 @@ export async function fillListeningWeek(db: SQLiteDatabase, start: number): Prom
     });
     found ||= got.length > 0;
   }
-  // photos for the artists that show (the top ten); a miss is kept too, so it isn't asked again every time
+  // photos for the artists that show (the top ten). A real miss (Deezer answered, no photo) is kept, so it isn't
+  // asked again every time; a failed lookup (no signal) isn't: it was kept as "no photo" for good, and an
+  // artist like Benson Boone stayed a grey circle
+  if (await getSetting(db, 'fix.artistPhotos', '') !== '1') {
+    await db.runAsync('DELETE FROM artist_meta WHERE image IS NULL'); // the old misses get one more try
+    await setSetting(db, 'fix.artistPhotos', '1');
+    photos.forEach((v, k) => v === null && photos.delete(k));
+  }
   const top = weekStats(start, week, [], new Set(), meta, photos).artists.slice(0, 10);
   for (const a of top.filter((x) => !photos.has(x.name.toLowerCase()))) {
-    const hit = await findArtist(a.name).catch(() => null);
+    let hit;
+    try {
+      hit = await findArtist(a.name);
+    } catch {
+      continue; // try again next time
+    }
     await db.runAsync('INSERT OR REPLACE INTO artist_meta (artist, image) VALUES (?, ?)', a.name.toLowerCase(), hit?.picture ?? null);
     found ||= !!hit?.picture;
   }
