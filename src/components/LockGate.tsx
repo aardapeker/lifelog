@@ -44,6 +44,23 @@ const why = (error?: string) =>
         ? 'No fingerprint or screen lock is set on this phone.'
         : `Couldn't unlock (${error}). Try again.`;
 
+/** True once the app has stayed in front for 700 ms; false if it left again in the meantime. */
+function settled(): Promise<boolean> {
+  return new Promise((done) => {
+    if (AppState.currentState !== 'active') return done(false);
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') return;
+      clearTimeout(t);
+      sub.remove();
+      done(false);
+    });
+    const t = setTimeout(() => {
+      sub.remove();
+      done(AppState.currentState === 'active');
+    }, 700);
+  });
+}
+
 /** Covers the app until the fingerprint (or phone PIN) says it's you. Only active if enabled in Settings. */
 export function LockGate({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
@@ -56,24 +73,47 @@ export function LockGate({ children }: { children: ReactNode }) {
   // and back are the dialog's, not the user's, so they must never re-lock and re-ask. Without this the
   // dialog could keep popping up and down (each answer looked like a return after a while away).
   const prompting = useRef(false);
+  const autoTries = useRef(0); // automatic asks for this lock (a tap on Unlock is always yours)
+  const askWhenBack = useRef(false);
   const unlock = useCallback(async (auto = false) => {
     if (prompting.current) return; // one dialog at a time
     if (auto && AppState.currentState !== 'active') return; // started in the background: ask when it's opened
+    if (auto) {
+      // Opened from a notification on a locked phone, the app is "active" for a moment while the phone's own
+      // lock screen is still going away; a fingerprint dialog asked then got pushed off at once and kept
+      // flickering. So it asks only once the app has stayed in front for a moment.
+      if (!(await settled())) {
+        askWhenBack.current = true; // went away again: asked when it's back
+        return;
+      }
+      if (autoTries.current >= 2) return; // the button is there
+      autoTries.current++;
+    }
     prompting.current = true;
     setProblem('');
+    const askedAt = Date.now();
+    let again = false;
     try {
       const res = await authenticate();
       if (res.ok) {
         opened.current = true;
+        autoTries.current = 0;
         setLocked(false);
       } else {
         setProblem(why(res.error));
+        // pushed off by the system right away (not by you): one more try in a moment
+        again = auto && res.error === 'system_cancel' && Date.now() - askedAt < 1500;
       }
     } finally {
       leftAt.current = null; // whatever the dialog did to the app's state doesn't count as being away
-      setTimeout(() => (prompting.current = false), 800); // its last "active" arrives a moment later
+      setTimeout(() => {
+        prompting.current = false; // its last "active" arrives a moment later
+        if (again) unlockRef.current?.(true);
+      }, 800);
     }
   }, []);
+  const unlockRef = useRef<typeof unlock | null>(null);
+  unlockRef.current = unlock;
 
   useEffect(() => {
     getSetting(db, 'lockEnabled').then((v) => {
@@ -90,12 +130,18 @@ export function LockGate({ children }: { children: ReactNode }) {
       // (no cancelling here: on some phones the fingerprint dialog itself pauses the app;
       // a stuck prompt is cleared by the next attempt instead, see authenticate)
       if (prompting.current) return; // the dialog's own trips (see unlock)
+      if (state === 'active' && askWhenBack.current) {
+        askWhenBack.current = false;
+        setTimeout(() => unlock(true), 400);
+        return;
+      }
       if (state === 'background') leftAt.current = Date.now();
       if (state === 'active' && leftAt.current) {
         const away = Date.now() - leftAt.current;
         leftAt.current = null;
         if (away > RELOCK_AFTER_MS && (await getSetting(db, 'lockEnabled')) === '1') {
           setLocked(true);
+          autoTries.current = 0;
           setTimeout(() => unlock(true), 400); // Android only shows the prompt once the app is fully back on screen
         }
       }
