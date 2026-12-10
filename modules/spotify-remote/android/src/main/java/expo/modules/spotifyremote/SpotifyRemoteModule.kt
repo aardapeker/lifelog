@@ -1,6 +1,10 @@
 package expo.modules.spotifyremote
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.spotify.android.appremote.api.ConnectionParams
@@ -24,6 +28,18 @@ class SpotifyRemoteModule : Module() {
   private var stateSub: Subscription<PlayerState>? = null
   private val main = Handler(Looper.getMainLooper())
 
+  // ---- turning Spotify down under the hosts' voices ----
+  // Android's own ducking: while we hold a "may duck" audio focus, other apps (Spotify) play quieter. The voice
+  // player itself doesn't hold the focus (it mixes in), so Spotify taking the audio back when a song starts
+  // can't pause the voice; and when Spotify does take it, we ask again a moment later, so it's turned down again.
+  private var duckWanted = false
+  private var duckRequest: AudioFocusRequest? = null
+  private val duckListener = AudioManager.OnAudioFocusChangeListener { change ->
+    if (duckWanted && (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)) {
+      main.postDelayed({ if (duckWanted) requestDuck() }, 250)
+    }
+  }
+
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
@@ -32,6 +48,13 @@ class SpotifyRemoteModule : Module() {
 
     // every change in Spotify's player (song, pause, position jumps) arrives here, also in the background
     Events("onPlayerState")
+
+    /** true: other apps play quieter (while the hosts talk); false: their full volume back. */
+    Function("duck") { on: Boolean ->
+      duckWanted = on
+      if (on) requestDuck() else abandonDuck()
+      true
+    }
 
     Function("isSpotifyInstalled") {
       SpotifyAppRemote.isSpotifyInstalled(context)
@@ -89,9 +112,44 @@ class SpotifyRemoteModule : Module() {
     }
 
     OnDestroy {
+      duckWanted = false
+      abandonDuck()
       stateSub?.cancel()
       remote?.let { SpotifyAppRemote.disconnect(it) }
       remote = null
+    }
+  }
+
+  private val audio: AudioManager
+    get() = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+  private fun requestDuck() {
+    abandonDuck() // a fresh request: one Spotify took over is gone already
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        .setAudioAttributes(
+          AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        )
+        .setOnAudioFocusChangeListener(duckListener, main)
+        .build()
+      duckRequest = req
+      audio.requestAudioFocus(req)
+    } else {
+      @Suppress("DEPRECATION")
+      audio.requestAudioFocus(duckListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+    }
+  }
+
+  private fun abandonDuck() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      duckRequest?.let { audio.abandonAudioFocusRequest(it) }
+      duckRequest = null
+    } else {
+      @Suppress("DEPRECATION")
+      audio.abandonAudioFocus(duckListener)
     }
   }
 

@@ -1,3 +1,4 @@
+import { SpotifyRemote } from '../../modules/spotify-remote';
 import { fetch } from 'expo/fetch';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { Directory, File, Paths } from 'expo-file-system';
@@ -478,6 +479,28 @@ export function clipSeconds(uri: string): number | null {
   }
 }
 
+// Turning Spotify down under a voice: the native ducking when the app has it (it survives Spotify starting a
+// song mid-talk), else the audio library's own (which paused the voice for a second when a song started, and
+// then didn't turn Spotify down). Counted, so two voices at once (a bed under a talk) don't lift it early.
+let ducks = 0;
+const nativeDuck = typeof SpotifyRemote?.duck === 'function';
+function duckOn(): boolean {
+  if (!nativeDuck) return false;
+  try {
+    if (ducks++ === 0) SpotifyRemote!.duck!(true);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function duckOff() {
+  ducks = Math.max(0, ducks - 1);
+  if (ducks === 0)
+    try {
+      SpotifyRemote?.duck?.(false);
+    } catch {}
+}
+
 export function playClip(uri: string, duck = false, volume = 1): Talking {
   const player = createAudioPlayer(uri);
   player.volume = volume; // matched to the song next to it (a quiet old record gets a softer voice)
@@ -487,6 +510,7 @@ export function playClip(uri: string, duck = false, volume = 1): Talking {
   let started = false;
   let startedAt = 0;
   const seconds = clipSeconds(uri) ?? 60;
+  const native = duck && duckOn();
   const end = (finished: boolean) => {
     if (over) return;
     over = true;
@@ -496,7 +520,8 @@ export function playClip(uri: string, duck = false, volume = 1): Talking {
     try {
       player.remove();
     } catch {}
-    if (duck) radioAudioMode(); // give Spotify its full volume back
+    if (native) duckOff();
+    else if (duck) radioAudioMode(); // give Spotify its full volume back
     settle(finished);
   };
   const check = () => {
@@ -522,7 +547,7 @@ export function playClip(uri: string, duck = false, volume = 1): Talking {
   });
   const watch = setInterval(check, 400);
   const offBeat = onBeat(check);
-  radioAudioMode(duck).finally(() => player.play());
+  radioAudioMode(duck && !native).finally(() => player.play());
   return {
     done,
     stop: () => {
@@ -535,6 +560,12 @@ export function playClip(uri: string, duck = false, volume = 1): Talking {
     // for the focus again (a pause and play too short to hear) turns it back down
     refocus: () => {
       if (over) return;
+      if (native) {
+        try {
+          SpotifyRemote?.duck?.(true); // ask again (it also does by itself when Spotify takes the audio)
+        } catch {}
+        return;
+      }
       radioAudioMode(true).finally(() => {
         try {
           player.pause();

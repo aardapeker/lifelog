@@ -25,6 +25,8 @@ declare class SpotifyRemoteModule extends NativeModule<Events> {
   switchToPhone(): Promise<boolean>;
   getState(): Promise<RemoteState>;
   disconnect(): void;
+  /** Other apps (Spotify) play quieter while on (Android's ducking); not in builds before 1.0.129. */
+  duck?(on: boolean): boolean;
 }
 
 /** null where the native part isn't built in (web preview, Expo Go). */
