@@ -66,7 +66,7 @@ export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const blur = useBlurSource(); // for the tab bar's frosted glass
   useTabBlurSource(blur);
-  const params = useLocalSearchParams<{ id?: string; new?: string; ask?: string }>();
+  const params = useLocalSearchParams<{ id?: string; new?: string; ask?: string; msg?: string }>();
   const [chatId, setChatId] = useState<number | null>(null); // null = a new chat, saved on first message
   const [title, setTitle] = useState<string | null>(null);
   const [messages, setMessages] = useState<Row[]>([]);
@@ -91,6 +91,12 @@ export default function ChatScreen() {
   const under = composerH + dockGap; // how far the page reaches under the message box
   const opened = useRef<{ id: number | null; at: number } | null>(null); // what's on screen, and since when
   const old = useRef(new Set<string>()); // messages that were already there when the chat opened: no entrance animation
+  const target = useRef<string | null>(null); // a message to show (opened from a notification) instead of the end
+  const positions = useRef(new Map<string, number>()); // where each message sits in the thread
+  const goTo = (y: number) => {
+    target.current = null;
+    scrollRef.current?.scrollTo({ y: Math.max(0, y - 96), animated: false }); // a bit of the message before it too
+  };
 
   const open = useCallback(
     async (id: number | null) => {
@@ -121,11 +127,24 @@ export default function ChatScreen() {
       open(null);
       if (params.ask) setInput(params.ask);
     } else if (params.id) {
-      open(Number(params.id));
+      target.current = params.msg ? params.msg : null; // from a notification: that message, not the end
+      open(Number(params.id)).then(() => {
+        // the same chat may be on screen already (nothing new to lay out): its known place
+        setTimeout(() => {
+          const y = target.current ? positions.current.get(target.current) : undefined;
+          if (y !== undefined) goTo(y);
+        }, 250);
+        // not in this chat after all: the end, as usual
+        setTimeout(() => {
+          if (!target.current) return;
+          target.current = null;
+          scrollRef.current?.scrollToEnd({ animated: false });
+        }, 1500);
+      });
     } else {
       return;
     }
-    router.setParams({ id: undefined, new: undefined, ask: undefined });
+    router.setParams({ id: undefined, new: undefined, ask: undefined, msg: undefined });
   }, [params.id, params.new, params.ask, open]);
 
   useFocusEffect(
@@ -282,6 +301,7 @@ export default function ChatScreen() {
           // the end, since a long animated scroll got cut short by the next layout and stopped mid-chat
           const jump = h - threadHeight.current > 600;
           threadHeight.current = h;
+          if (target.current) return; // going to a message instead (its own layout scrolls there)
           scrollRef.current?.scrollToEnd({ animated: !jump });
         }}
       >
@@ -312,7 +332,15 @@ export default function ChatScreen() {
             );
           // new messages slide up into the thread; the ones already there just sit
           return old.current.has(key) ? (
-            <View key={key}>{bubble}</View>
+            <View
+              key={key}
+              onLayout={(e) => {
+                positions.current.set(key, e.nativeEvent.layout.y);
+                if (target.current === key) goTo(e.nativeEvent.layout.y);
+              }}
+            >
+              {bubble}
+            </View>
           ) : (
             <FadeIn key={key} from={m.role === 'user' ? 18 : 10}>
               {bubble}

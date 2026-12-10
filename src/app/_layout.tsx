@@ -2,12 +2,12 @@ import { Inter_400Regular, Inter_400Regular_Italic, Inter_500Medium, Inter_600Se
 import { mainWidth, PANEL_WIDTH, setAppWidth, usePanelOpen, WIDE } from '../lib/appWidth';
 import { OnAirView } from './onair';
 import { BugReporter } from '../components/BugReporter';
-import { LayoutAnimation, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AppState, LayoutAnimation, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { loadLateFonts } from '../lib/lateFonts';
 import { openWrite } from '../lib/write';
 import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
-import { openNotification } from '../lib/notify';
+import { asShown, keepShown, keepTray, openNotification } from '../lib/notify';
 import { router, Stack } from 'expo-router';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import * as SplashScreen from 'expo-splash-screen';
@@ -108,11 +108,32 @@ export default function RootLayout() {
   // tapping a check-in opens the chat, a day-off reminder the plan, a Read the article
   useEffect(() => {
     if (!loaded) return;
-    // the same place the 🔔 inbox opens (see notify.ts)
-    const handle = (data: Record<string, unknown> | undefined) => setTimeout(() => openNotification(data), 300);
-    handle(Notifications.getLastNotificationResponse()?.notification.request.content.data);
-    const sub = Notifications.addNotificationResponseReceivedListener((r) => handle(r.notification.request.content.data));
-    return () => sub.remove();
+    // the same place the 🔔 inbox opens (see notify.ts). A tap from the lock screen reaches the app before it's in
+    // front: the move waits until it is (going somewhere while still behind the lock screen is asking for trouble)
+    const whenInFront = (go: () => void) => {
+      if (AppState.currentState === 'active') return void setTimeout(go, 300);
+      const sub = AppState.addEventListener('change', (st) => {
+        if (st !== 'active') return;
+        sub.remove();
+        setTimeout(go, 300);
+      });
+    };
+    const handle = (n: Notifications.Notification | undefined) => {
+      if (!n) return;
+      const shown = asShown(n);
+      keepShown([shown]).finally(() => whenInFront(() => openNotification(shown.data, shown)));
+    };
+    handle(Notifications.getLastNotificationResponse()?.notification);
+    const tapped = Notifications.addNotificationResponseReceivedListener((r) => handle(r.notification));
+    // a friend's message that showed but went missing in the app is put back (notify.ts keepShown)
+    const arrived = Notifications.addNotificationReceivedListener((n) => void keepShown([asShown(n)]));
+    keepTray();
+    const front = AppState.addEventListener('change', (st) => st === 'active' && void keepTray());
+    return () => {
+      tapped.remove();
+      arrived.remove();
+      front.remove();
+    };
   }, [loaded]);
 
   if (!loaded) return null;

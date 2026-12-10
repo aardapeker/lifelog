@@ -40,7 +40,7 @@ export default function InboxScreen() {
     try {
       data = it.data ? JSON.parse(it.data) : null;
     } catch {}
-    openNotification(data);
+    openNotification(data, { body: it.body, at: it.at });
   };
 
   const unread = items?.filter((i) => !i.read).length ?? 0;
