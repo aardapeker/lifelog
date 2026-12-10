@@ -18,7 +18,9 @@ import { usePanGesture } from 'react-native-gesture-handler';
  * Where the page is matters: a flick back up to the top often sent its last scroll event just before the top
  * (events come every few frames), so the page still "wasn't at the top" and a swipe down only stretched it,
  * until you scrolled down and up again. So the end of every drag and of every fling also says where it
- * stopped, and Android's stretch at the top is off (it fought the swipe, like Spotify's player has none).
+ * stopped. Android's stretch at the top stays on: it's what keeps the page still while it's pulled down (without
+ * it, the page scrolled a few pixels under the thumb mid-pull, which reads as "a scroll now", and the pull let go
+ * after a tenth of the screen).
  * A sheet that stays mounted (a Modal) calls `reset` when it opens again, or it would still be pulled down.
  */
 export function useSwipeToClose(close: () => void, blocked: () => boolean = () => false) {
@@ -75,7 +77,6 @@ export function useSwipeToClose(close: () => void, blocked: () => boolean = () =
       onScrollEndDrag: track,
       onMomentumScrollEnd: track,
       scrollEventThrottle: 16,
-      overScrollMode: 'never' as const,
     },
     /** For a scroll view with its own onScroll: call this in it too. */
     onScroll: track,
