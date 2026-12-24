@@ -28,7 +28,7 @@ const TABLES = [
   'notes', 'chunks', 'photos', 'chats', 'facts', 'goals', 'note_goals', 'ideas',
   'messages', 'recaps', 'plans', 'research', 'reads', 'kv',
   'milestones', 'inbox', 'usage', 'radar_topics', 'radar_items', 'radar_sites', 'studio_projects', 'studio_ideas', 'listens', 'studio_versions',
-  'comics',
+  'comics', 'my_videos',
 ];
 
 export const getPassphrase = () => SecureStore.getItemAsync(PASS_KEY);

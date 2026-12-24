@@ -3,6 +3,7 @@ import { mainWidth, PANEL_WIDTH, setAppWidth, usePanelOpen, WIDE } from '../lib/
 import { OnAirView } from './onair';
 import { BugReporter } from '../components/BugReporter';
 import { VideoDock } from '../components/VideoDock';
+import { youTubeId } from '../lib/videoDock';
 import { AppState, LayoutAnimation, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { loadLateFonts } from '../lib/lateFonts';
 import { openWrite } from '../lib/write';
@@ -49,6 +50,13 @@ function ShareHandler() {
       setPendingBackup({ uri: backup.path, name: backup.fileName });
       resetShareIntent();
       setTimeout(() => router.push('/restore'), 300);
+      return;
+    }
+    // a YouTube video shared from the YouTube app: into My YouTube instead of a new entry
+    const shared = (shareIntent.text ?? shareIntent.webUrl ?? '').trim();
+    if (!shareIntent.files?.length && youTubeId(shared) && /youtu\.?be/i.test(shared)) {
+      resetShareIntent();
+      setTimeout(() => router.push({ pathname: '/videos', params: { add: shared } }), 300);
       return;
     }
     const image = shareIntent.files?.find((f) => f.mimeType?.startsWith('image/'));
@@ -173,6 +181,7 @@ export default function RootLayout() {
         <Stack.Screen name="recap/[id]" />
         <Stack.Screen name="wrapped/[month]" />
         <Stack.Screen name="comics/[id]" />
+        <Stack.Screen name="videos" />
         <Stack.Screen name="arena/index" />
         <Stack.Screen name="groceries" />
         <Stack.Screen name="studio/index" />

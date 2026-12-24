@@ -351,6 +351,15 @@ const MIGRATIONS: string[] = [
     at      INTEGER NOT NULL
   );
   `,
+  // My YouTube: the videos you keep yourself (lib/myVideos); they stream from YouTube, only the link is kept
+  `
+  CREATE TABLE IF NOT EXISTS my_videos (
+    video_id TEXT PRIMARY KEY,      -- YouTube's 11-character id
+    title    TEXT,
+    author   TEXT,
+    added_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {

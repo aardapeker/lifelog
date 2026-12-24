@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { playVideos } from '../../lib/videoDock';
+import { playVideos, youTubeId } from '../../lib/videoDock';
 import type { FeedItem } from '../types';
 import { VideoThumb } from './FeedCard';
 
@@ -15,10 +15,8 @@ import { VideoThumb } from './FeedCard';
 
 const ORIGIN = 'https://lifelog.app';
 
-/** watch?v=ID, /shorts/ID, youtu.be/ID, /embed/ID → ID */
-export function videoId(url: string): string | null {
-  return url.match(/(?:[?&]v=|\/shorts\/|youtu\.be\/|\/embed\/)([\w-]{11})/)?.[1] ?? null;
-}
+/** watch?v=ID, /shorts/ID, youtu.be/ID, /embed/ID → ID (one reader for the whole app: lib/videoDock) */
+export const videoId = youTubeId;
 
 const page = (id: string) => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>html,body{margin:0;height:100%;background:#000}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style></head>

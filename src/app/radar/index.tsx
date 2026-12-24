@@ -94,6 +94,7 @@ export default function RadarFeed() {
         title="📡 Radar"
         right={
           <>
+            <HeaderIcon icon="film-outline" label="My YouTube" onPress={() => router.push('/videos')} />
             <HeaderIcon icon="sunny-outline" label="Today" onPress={() => router.push('/radar/today')} />
             <HeaderIcon icon="options-outline" label="Topics and settings" onPress={() => router.push('/radar/settings')} />
           </>

@@ -8,6 +8,7 @@ import { CardMeta } from '../../../radar/components/CardMeta';
 import { VideoPlayer } from '../../../radar/components/VideoPlayer';
 import { Header, HeaderIcon } from '../../../radar/components/Header';
 import { Pill } from '../../../radar/components/Pill';
+import { MyYouTubeButton } from '../../../radar/components/MyYouTubeButton';
 import { PostBody } from '../../../radar/components/PostBody';
 import { ReaderView } from '../../../radar/components/ReaderView';
 import { StoryCoverage } from '../../../radar/components/StoryCoverage';
@@ -143,6 +144,7 @@ function Detail({ item, onChange }: { item: FeedItem; onChange: (i: FeedItem) =>
               <Pill label={item.type === 'QUAKE' ? `Open on ${item.sourceName ?? 'AFAD'}` : (OPEN_LABEL[item.type] ?? 'Open original')} icon="open-outline" variant="solid" onPress={() => open()} />
               <Pill label={item.saved ? 'Saved' : 'Save'} icon={item.saved ? 'bookmark' : 'bookmark-outline'} variant={item.saved ? 'on' : 'plain'} onPress={save} />
               {second && <Pill label={second.label} icon="document-text-outline" onPress={() => open(second.url)} />}
+              {isVideo && <MyYouTubeButton url={item.url} />}
             </View>
             <ReaderView item={item} />
             <StoryCoverage item={item} />

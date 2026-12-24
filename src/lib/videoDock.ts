@@ -39,6 +39,13 @@ export const shrinkVideo = () => dock && set({ ...dock, big: false });
 export const growVideo = () => dock && set({ ...dock, big: true });
 export const closeVideo = () => set(null);
 
+/** A YouTube link (watch?v=, youtu.be/, /shorts/, /embed/, /live/) or a bare id → the video's id. */
+export function youTubeId(text: string): string | null {
+  const t = text.trim();
+  if (/^[\w-]{11}$/.test(t)) return t;
+  return t.match(/(?:[?&]v=|\/shorts\/|youtu\.be\/|\/embed\/|\/live\/)([\w-]{11})/)?.[1] ?? null;
+}
+
 /** A channel's uploads playlist: its id with "UC" turned into "UU". */
 export const uploadsOf = (channelId: string) => (channelId.startsWith('UC') ? `UU${channelId.slice(2)}` : channelId);
 
