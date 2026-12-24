@@ -11,6 +11,7 @@ import { scheduleDayOffReminders } from './planner';
 import { ensureRecap } from './recap';
 import { checkAchievements } from './achievements';
 import { ensureWrapped } from './wrapped';
+import { maybeMakeComic } from './comics';
 import { radarJob } from '../radar/local';
 import { getSetting, setSetting } from './db';
 import { syncListens } from './listening';
@@ -64,6 +65,7 @@ async function runAll(db: SQLiteDatabase): Promise<void> {
   await safe(tidyFacts(db)); // weekly: duplicate facts become one, all in English
   await safe(ensureRecap(db));
   await safe(ensureWrapped(db)); // last month's Wrapped, on the 1st
+  await safe(maybeMakeComic(db)); // now and then a funny moment becomes a comic page
   await safe(planAhead(db)); // a message for each of the next 7 days, in case Android keeps us asleep
   await safe(planCheckins(db)); // fills the next week of break-time check-ins
   await safe(scheduleDayOffReminders(db));

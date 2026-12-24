@@ -27,6 +27,7 @@ export type Feature =
   | 'arena'
   | 'radar'
   | 'studio'
+  | 'comics'
   | 'other';
 
 export const FEATURES: Record<Feature, { label: string; icon: ComponentProps<typeof Ionicons>['name']; tint: string }> = {
@@ -38,6 +39,7 @@ export const FEATURES: Record<Feature, { label: string; icon: ComponentProps<typ
   daysoff: { label: 'Days off', icon: 'partly-sunny-outline', tint: '#FFD86B' },
   checkins: { label: 'Check-ins & messages', icon: 'hand-left-outline', tint: '#6EDC9A' },
   background: { label: 'Background (facts, recaps…)', icon: 'cog-outline', tint: '#B0B0B0' },
+  comics: { label: 'Comics', icon: 'images-outline', tint: '#FF7AB6' },
   photos: { label: 'Photo captions', icon: 'image-outline', tint: '#FF8AC8' },
   voicenotes: { label: 'Voice notes', icon: 'recording-outline', tint: '#FF8A80' },
   index: { label: 'Search index', icon: 'compass-outline', tint: '#7FE0D0' },
@@ -59,6 +61,9 @@ const PRICES: { match: RegExp; price: Price }[] = [
   { match: /3\.1-flash-tts/, price: { input: 1, output: 20 } },
   { match: /tts/, price: { input: 0.5, output: 10 } }, // older previews: rough
   { match: /embedding/, price: { input: 0.15, output: 0 } },
+  // pictures are output tokens (a 1K picture is about 1,100 of them): about $0.07 a comic page
+  { match: /flash-lite-image/, price: { input: 0.25, output: 30 } },
+  { match: /flash-image|pro-image/, price: { input: 0.5, output: 60 } },
   { match: /flash-lite/, price: { input: 0.3, output: 2.5 } },
   { match: /3\.8-flash/, price: { input: 0.75, output: 3.75, from2027: { input: 1.5, output: 7.5 } } },
   { match: /claude-opus/, price: { input: 4, output: 20 } },

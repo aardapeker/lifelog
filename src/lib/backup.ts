@@ -7,6 +7,7 @@ import * as Sharing from 'expo-sharing';
 import { deserializeDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import * as SecureStore from 'expo-secure-store';
 import { getSetting, migrate, setSetting } from './db';
+import { comicsDir } from './comics';
 import { photosDir } from './photos';
 
 /*
@@ -15,7 +16,7 @@ import { photosDir } from './photos';
  * Key = scrypt(passphrase, salt). Without the passphrase the file is random bytes,
  * so it's safe to keep on Google Drive.
  * Packed entries: u32 count, then per entry u16 nameLength, name, u32 dataLength, data.
- * Entries: "db" (the whole SQLite database) and "photos/<file>".
+ * Entries: "db" (the whole SQLite database), "photos/<file>" and "comics/<file>" (the comic pages).
  */
 
 const MAGIC = new Uint8Array([76, 76, 66, 75, 49]); // LLBK1
@@ -27,6 +28,7 @@ const TABLES = [
   'notes', 'chunks', 'photos', 'chats', 'facts', 'goals', 'note_goals', 'ideas',
   'messages', 'recaps', 'plans', 'research', 'reads', 'kv',
   'milestones', 'inbox', 'usage', 'radar_topics', 'radar_items', 'radar_sites', 'studio_projects', 'studio_ideas', 'listens', 'studio_versions',
+  'comics',
 ];
 
 export const getPassphrase = () => SecureStore.getItemAsync(PASS_KEY);
@@ -99,6 +101,11 @@ export async function backupNow(db: SQLiteDatabase): Promise<string> {
   for (const { file } of photos) {
     const f = new File(photosDir(), file);
     if (f.exists) entries.push([`photos/${file}`, await f.bytes()]);
+  }
+  const comics = await db.getAllAsync<{ file: string }>('SELECT file FROM comics');
+  for (const { file } of comics) {
+    const f = new File(comicsDir(), file);
+    if (f.exists) entries.push([`comics/${file}`, await f.bytes()]);
   }
 
   const salt = getRandomBytes(16);
@@ -181,8 +188,9 @@ export async function restoreFromUri(db: SQLiteDatabase, uri: string, pass: stri
   await tmp.write(upgraded);
 
   for (const [name, data] of entries) {
-    if (!name.startsWith('photos/')) continue;
-    const f = new File(photosDir(), name.slice('photos/'.length));
+    const dir = name.startsWith('photos/') ? photosDir() : name.startsWith('comics/') ? comicsDir() : null;
+    if (!dir) continue;
+    const f = new File(dir, name.slice(name.indexOf('/') + 1));
     if (f.exists) f.delete();
     f.create();
     await f.write(data);

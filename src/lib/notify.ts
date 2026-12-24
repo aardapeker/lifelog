@@ -84,6 +84,7 @@ export function openNotification(data: Record<string, unknown> | undefined | nul
   else if (data.kind === 'usage') router.push('/settings/ai');
   else if (data.kind === 'milestone' || data.kind === 'achievement') router.navigate('/insights');
   else if (data.kind === 'wrapped' && typeof data.month === 'string') router.push(`/wrapped/${data.month}`);
+  else if (data.kind === 'comic' && data.id !== undefined) router.push(`/comics/${data.id}`);
 }
 
 /**
@@ -171,4 +172,5 @@ export const KIND_LOOK: Record<string, { icon: ComponentProps<typeof Ionicons>['
   usage: { icon: 'wallet-outline', tint: '#6EDC9A', label: 'AI budget' },
   milestone: { icon: 'flag-outline', tint: '#7FB2FF', label: 'Milestone' },
   'radar-digest': { icon: 'radio-button-on-outline', tint: '#8FD3FF', label: 'Radar' },
+  comic: { icon: 'images-outline', tint: '#FF7AB6', label: 'A comic' },
 };

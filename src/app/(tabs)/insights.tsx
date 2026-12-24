@@ -36,6 +36,7 @@ import { useBottomSpace } from '../../components/MiniPlayer';
 import { LifeTimeline } from '../../components/Milestones';
 import { Achievements } from '../../components/Achievements';
 import { WrappedCard } from '../../components/WrappedCard';
+import { ComicsCard } from '../../components/ComicsCard';
 import { ArenaCard } from '../../components/ArenaCard';
 import { RadarCard } from '../../components/RadarCard';
 import { StudioCard } from '../../components/StudioCard';
@@ -299,6 +300,7 @@ export default function InsightsScreen() {
       {/* ── monthly Wrapped ── */}
       <FadeIn style={styles.section} delay={stagger(7, 60)}>
         <WrappedCard />
+        <ComicsCard />
       </FadeIn>
 
       {/* ── silly badges ── */}

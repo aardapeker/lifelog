@@ -340,6 +340,17 @@ const MIGRATIONS: string[] = [
     image  TEXT
   );
   `,
+  // comic strips of the funny moments in the journal (lib/comics): kept for good, the picture is a file
+  `
+  CREATE TABLE IF NOT EXISTS comics (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    note_id INTEGER,                -- the entry it's about (the comic stays if the entry goes)
+    title   TEXT    NOT NULL,
+    script  TEXT    NOT NULL,       -- JSON: the panels as written
+    file    TEXT    NOT NULL,       -- in the app's comics folder
+    at      INTEGER NOT NULL
+  );
+  `,
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {

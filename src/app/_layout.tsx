@@ -171,6 +171,7 @@ export default function RootLayout() {
         <Stack.Screen name="note/[id]" options={{ animation: 'none' }} />
         <Stack.Screen name="recap/[id]" />
         <Stack.Screen name="wrapped/[month]" />
+        <Stack.Screen name="comics/[id]" />
         <Stack.Screen name="arena/index" />
         <Stack.Screen name="groceries" />
         <Stack.Screen name="studio/index" />

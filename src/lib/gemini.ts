@@ -143,6 +143,49 @@ export function describeImageGemini(
   }, 'photos');
 }
 
+/**
+ * A picture from a Gemini image model ("Nano Banana"): base64 and its type. `refs` are pictures it should keep
+ * the look of (the characters of an earlier comic). The size setting has had two names in the API: the one
+ * this API version takes is tried first, then the other, then none (the model's default).
+ */
+export async function drawGemini(
+  apiKey: string,
+  model: string,
+  prompt: string,
+  refs: { data: string; mimeType: string }[] = [],
+  aspectRatio = '3:4',
+  feature: Feature = 'comics',
+): Promise<{ data: string; mimeType: string }> {
+  const contents = [{ role: 'user', parts: [...refs.map((r) => ({ inlineData: r })), { text: prompt }] }];
+  const configs: object[] = [
+    { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio } },
+    { responseModalities: ['TEXT', 'IMAGE'], responseFormat: { image: { aspectRatio } } },
+    { responseModalities: ['TEXT', 'IMAGE'] },
+  ];
+  let last = '';
+  for (const generationConfig of configs) {
+    const res = await fetch(`${BASE}/${model}:generateContent`, {
+      method: 'POST',
+      headers: jsonHeaders(apiKey),
+      body: JSON.stringify({ contents, generationConfig }),
+    });
+    if (!res.ok) {
+      last = await readError(res);
+      if (res.status === 400 && /unknown name|invalid json|cannot find field|imageConfig|responseFormat/i.test(last)) continue;
+      throw new Error(last);
+    }
+    const json = (await res.json()) as {
+      candidates?: { content?: { parts?: (Part & { inlineData?: { data: string; mimeType: string } })[] }; finishReason?: string }[];
+      usageMetadata?: Parameters<typeof geminiTokens>[0];
+    };
+    recordUsage({ provider: 'gemini', model, feature, ...geminiTokens(json.usageMetadata) });
+    const pic = (json.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).find((p) => p.inlineData?.data)?.inlineData;
+    if (!pic) throw new Error(`Gemini drew no picture (${json.candidates?.[0]?.finishReason ?? 'no reason given'}).`);
+    return pic;
+  }
+  throw new Error(last || 'Gemini drew no picture.');
+}
+
 export type Source = { title: string; uri: string };
 
 export type GroundedResult = {
