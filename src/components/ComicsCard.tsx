@@ -43,9 +43,15 @@ export function ComicsCard() {
           ))}
         </ScrollView>
       )}
-      <PillButton label={comics.length ? '💥 Make one now' : '💥 Make the first one'} ghost onPress={now} disabled={status.kind === 'busy'} style={{ marginTop: 10, alignSelf: 'flex-start' }} />
-      {status.kind === 'busy' && <Text style={styles.hint}>Finding the funniest moment and drawing it… (about half a minute)</Text>}
-      <StatusLine status={status} />
+      {/* while it draws, the button itself says so (a spinner and a line under it left a big hole in the page) */}
+      <PillButton
+        label={status.kind === 'busy' ? '✏️ Drawing… (about half a minute)' : comics.length ? '💥 Make one now' : '💥 Make the first one'}
+        ghost
+        onPress={now}
+        disabled={status.kind === 'busy'}
+        style={{ marginTop: 10, alignSelf: 'flex-start' }}
+      />
+      {status.kind === 'err' && <StatusLine status={status} />}
     </View>
   );
 }

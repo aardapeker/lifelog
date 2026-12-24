@@ -300,6 +300,10 @@ export default function InsightsScreen() {
       {/* ── monthly Wrapped ── */}
       <FadeIn style={styles.section} delay={stagger(7, 60)}>
         <WrappedCard />
+      </FadeIn>
+
+      {/* ── comics of the funny moments ── */}
+      <FadeIn style={styles.section} delay={stagger(7, 60)}>
         <ComicsCard />
       </FadeIn>
 
