@@ -96,7 +96,7 @@ export function drawingPrompt(s: ComicScript, withRef: boolean, selfies = 0, me 
     ),
     s.cast.length ? `Characters (draw them the same in every panel): ${s.cast.map((c) => `${c.name}: ${c.look}`).join('; ')}.` : '',
     selfies
-      ? `The ${selfies > 1 ? 'first attached photos are' : 'first attached photo is'} of ${me} (selfies): draw ${me} as a comic ` +
+      ? `The ${selfies > 1 ? 'first attached photos are' : 'first attached photo is'} of ${me}: draw ${me} as a comic ` +
         'character who is clearly recognisable as this person (face shape, hair, beard, glasses, skin tone), stylised, not a photo.'
       : '',
     withRef

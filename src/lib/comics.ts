@@ -99,11 +99,14 @@ async function draw(db: SQLiteDatabase, s: ComicScript & { noteId?: number }, ap
   const add = async (f: File) => {
     if (f.exists) refs.push({ data: await f.base64(), mimeType: /\.jpe?g$/i.test(f.uri) ? 'image/jpeg' : 'image/png' });
   };
-  // the selfies in the journal show who the main character is (the photo captions say which are selfies)
+  // who the main character is: the profile photo (You page) first, then selfies in the journal (their
+  // captions say which are selfies); two pictures of them at most
+  const profile = (await getSetting(db, 'profile.photo', '')).trim();
+  if (profile) await add(new File(photosDir(), profile));
   const selfies = await db
     .getAllAsync<{ file: string }>("SELECT file FROM photos WHERE caption LIKE '%selfie%' ORDER BY id DESC LIMIT 2")
     .catch(() => []);
-  for (const p of selfies) await add(new File(photosDir(), p.file));
+  for (const p of selfies.slice(0, 2 - refs.length)) await add(new File(photosDir(), p.file));
   const withSelfies = refs.length;
   // the last comic shows the characters as drawn: drawn again the same way
   const prev = await db.getFirstAsync<{ file: string }>('SELECT file FROM comics ORDER BY at DESC LIMIT 1');
