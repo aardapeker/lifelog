@@ -23,7 +23,10 @@ export function comicPrompt(force: boolean, look: string): string {
       : 'Most of the time the answer is NO: only say yes when a moment is genuinely funny AND visual (a situation you can ' +
         'draw: something that went wrong, an absurd contrast, the cat doing cat things, a tiny everyday drama). A plain ' +
         'or sad day is never a comic. If nothing qualifies, return {"funny": false}.',
-    'Never make fun of their health, body, money troubles, grief, or anyone they lost; skip moments about those. ' +
+    'Every character is ORIGINAL: never a character from an existing anime, comic, film, cartoon or game, not even as a ' +
+      'cameo, vision or costume. If the entry compares them to a famous character, draw an original stand-in instead ' +
+      '(e.g. "a spiky-haired glowing warrior spirit", "a stern old sensei") with none of that character\'s signature look or name. ' +
+      'Never make fun of their health, body, money troubles, grief, or anyone they lost; skip moments about those. ' +
       'Real people they mention may appear only as simple background characters, never mocked.',
     'Write it like a good comic: panel 1 sets the scene, the middle builds, the last panel is the punchline. Exaggerate ' +
       'for comedy but keep it true to what happened. Speech bubbles are SHORT (at most 10 words each, at most 2 per ' +
@@ -103,6 +106,8 @@ export function drawingPrompt(s: ComicScript, withRef: boolean, selfies = 0, me 
       ? 'The attached comic page is an earlier comic with the same characters: keep their faces, hair, clothes and the cat exactly ' +
         'as they look there, but draw a completely new scene. Do not copy its panels or text.'
       : '',
+    'All characters are original designs: do not draw any character from an existing anime, manga, comic, film, cartoon or ' +
+      'game, and no logos or brand marks.',
     'Write every bubble, caption and title exactly as given, spelled correctly, and no other text. No signature, no watermark.',
   ]
     .filter(Boolean)
