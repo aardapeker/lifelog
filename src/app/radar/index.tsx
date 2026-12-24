@@ -6,6 +6,7 @@ import { FeedCard } from '../../radar/components/FeedCard';
 import { MusicView } from '../../radar/components/MusicView';
 import { Header, HeaderIcon } from '../../radar/components/Header';
 import { TopicChips } from '../../radar/components/TopicChips';
+import { PlayRow } from '../../radar/components/PlayRow';
 import { timeAgo } from '../../radar/format';
 import { colors, ui, fonts } from '../../radar/theme';
 import type { FeedItem, Topic } from '../../radar/types';
@@ -101,6 +102,7 @@ export default function RadarFeed() {
       <View>
         <TopicChips topics={topics} active={topic} onChange={setTopic} savedOnly={savedOnly} onSavedOnly={setSavedOnly} />
       </View>
+      {current && !savedOnly && !music && <PlayRow topic={current} items={items} />}
       <Text style={styles.status}>
         {fetching ? 'Checking the news sites…' : last ? `Updated ${timeAgo(new Date(last).toISOString())}${note ? ` · ${note}` : ''}` : note}
       </Text>

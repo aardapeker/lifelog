@@ -12,7 +12,7 @@ import { item, type ContentSource, type FetchedItem } from './types';
 const EVERY = 60 * 60_000; // per channel
 
 /** "@TheLinuxEXP" → "UC5UAwBUum7CPN5buc-_N1Fw" (read from the channel page, cached). */
-async function channelId(ref: string, cache: Record<string, string>): Promise<string | null> {
+export async function channelId(ref: string, cache: Record<string, string>): Promise<string | null> {
   const r = ref.trim();
   if (/^UC[\w-]{22}$/.test(r)) return r;
   const fromUrl = r.match(/channel\/(UC[\w-]{22})/);

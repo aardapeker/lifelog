@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { playVideos } from '../../lib/videoDock';
 import type { FeedItem } from '../types';
 import { VideoThumb } from './FeedCard';
 
@@ -32,7 +33,13 @@ export function VideoPlayer({ item, autoPlay = false }: { item: FeedItem; autoPl
   if (!id) return null;
   if (!playing) {
     return (
-      <Pressable onPress={() => setPlaying(true)} accessibilityRole="button" accessibilityLabel="Play the video" style={styles.box}>
+      <Pressable
+        // a video opens the player that keeps playing in the corner when you go back; a Short plays right here
+        onPress={() => (short ? setPlaying(true) : playVideos([id], 0, item.author || item.sourceName || "Video"))}
+        accessibilityRole="button"
+        accessibilityLabel="Play the video"
+        style={styles.box}
+      >
         <VideoThumb item={item} />
       </Pressable>
     );

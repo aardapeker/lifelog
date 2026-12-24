@@ -2,6 +2,7 @@ import { Inter_400Regular, Inter_400Regular_Italic, Inter_500Medium, Inter_600Se
 import { mainWidth, PANEL_WIDTH, setAppWidth, usePanelOpen, WIDE } from '../lib/appWidth';
 import { OnAirView } from './onair';
 import { BugReporter } from '../components/BugReporter';
+import { VideoDock } from '../components/VideoDock';
 import { AppState, LayoutAnimation, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { loadLateFonts } from '../lib/lateFonts';
 import { openWrite } from '../lib/write';
@@ -200,6 +201,8 @@ export default function RootLayout() {
       </Stack>
       </Shell>
       {/* every popup in the app (lib/dialog's showAlert) */}
+      {/* the video that keeps playing in the corner (lib/videoDock) */}
+      <VideoDock />
       <DialogHost />
       {/* 🐞 shake (or Settings → Privacy) to report a bug to your Notion */}
       <BugReporter />
