@@ -103,7 +103,8 @@ export async function captionPending(db: SQLiteDatabase): Promise<number> {
           await file.base64(),
           'image/jpeg',
           'Describe this photo from someone\'s personal journal in one or two plain sentences: ' +
-            'who or what is in it, where, what is happening. No preamble.',
+            'who or what is in it, where, what is happening. If it is a selfie, say "selfie" (the comics use selfies to ' +
+            'draw the user). No preamble.',
         );
         await db.runAsync('UPDATE photos SET caption = ? WHERE id = ?', caption.trim(), p.id);
         await rechunk(db, p.note_id);

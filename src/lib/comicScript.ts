@@ -75,7 +75,7 @@ export function parseComicScript(reply: string): ComicScript | null {
 }
 
 /** What the image model gets: one page, the panels in order, every word spelled out. */
-export function drawingPrompt(s: ComicScript, withRef: boolean): string {
+export function drawingPrompt(s: ComicScript, withRef: boolean, selfies = 0, me = 'the main character'): string {
   const n = s.panels.length;
   const grid = n === 4 ? 'a 2×2 grid of 4 panels' : n === 3 ? '3 panels (one wide panel on top, two below)' : `${n} panels`;
   return [
@@ -95,8 +95,12 @@ export function drawingPrompt(s: ComicScript, withRef: boolean): string {
         .join(' '),
     ),
     s.cast.length ? `Characters (draw them the same in every panel): ${s.cast.map((c) => `${c.name}: ${c.look}`).join('; ')}.` : '',
+    selfies
+      ? `The ${selfies > 1 ? 'first attached photos are' : 'first attached photo is'} of ${me} (selfies): draw ${me} as a comic ` +
+        'character who is clearly recognisable as this person (face shape, hair, beard, glasses, skin tone), stylised, not a photo.'
+      : '',
     withRef
-      ? 'The attached picture is an earlier comic with the same characters: keep their faces, hair, clothes and the cat exactly ' +
+      ? 'The attached comic page is an earlier comic with the same characters: keep their faces, hair, clothes and the cat exactly ' +
         'as they look there, but draw a completely new scene. Do not copy its panels or text.'
       : '',
     'Write every bubble, caption and title exactly as given, spelled correctly, and no other text. No signature, no watermark.',

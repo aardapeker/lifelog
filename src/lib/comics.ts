@@ -8,6 +8,7 @@ import { drawGemini } from './gemini';
 import { getKey } from './keys';
 import type { Note } from './notes';
 import { notify } from './notify';
+import { photosDir } from './photos';
 
 /*
  * Comic strips of the funny moments in the journal. Like the friend's movie references, it's rare and has to be
@@ -46,7 +47,7 @@ export async function getComic(db: SQLiteDatabase, id: number): Promise<Comic | 
 async function writeScript(db: SQLiteDatabase, notes: Note[], force: boolean): Promise<(ComicScript & { noteId?: number }) | null> {
   const chat = await getChatConfig(db);
   if (!chat.apiKey) throw new Error('Add an AI key in Settings first.');
-  const look = (await getSetting(db, 'comics.look', '')).trim();
+  const look = (await getSetting(db, 'comics.look', '')).trim() || (await looksFromJournal(db));
   const reply = await PROVIDERS[chat.provider].complete({
     apiKey: chat.apiKey,
     model: chat.model,
@@ -62,16 +63,53 @@ async function writeScript(db: SQLiteDatabase, notes: Note[], force: boolean): P
   return s;
 }
 
+// words people use about their own looks, in English and Turkish (the search ignores ş/ç/ı)
+const LOOK_WORDS = ['beard', 'glasses', 'hair', 'haircut', 'bald', 'mustache', 'moustache', 'tall', 'hoodie', 'jacket', 'sakal', 'gozluk', 'gozlug', 'sac', 'tras', 'biyik', 'mont', 'kapusonlu'];
+
+/**
+ * How they look, from what the journal says (no photo of them is ever needed): the lines that mention their
+ * beard, glasses, hair, clothes…, and photo captions that describe a person. Used until the first comic fixes
+ * the look (it's then kept, so every comic draws the same person). Selfies in the journal go to the artist too.
+ */
+async function looksFromJournal(db: SQLiteDatabase): Promise<string> {
+  const query = LOOK_WORDS.map((w) => `${w}*`).join(' OR '); // prefixes: "sakalımı" is a "sakal" too
+  const rows = await db
+    .getAllAsync<{ body: string }>('SELECT n.body FROM notes_fts f JOIN notes n ON n.id = f.rowid WHERE notes_fts MATCH ? ORDER BY n.created_at DESC LIMIT 12', query)
+    .catch(() => []);
+  const words = new RegExp(`\\b(${LOOK_WORDS.join('|')})`, 'i');
+  const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+  const lines = rows
+    .flatMap((r) => r.body.split(/[.!?\n]+\s*/))
+    .filter((l) => words.test(plain(l)))
+    .map((l) => l.trim().slice(0, 200))
+    .slice(0, 10);
+  const captions = await db
+    .getAllAsync<{ caption: string }>("SELECT caption FROM photos WHERE caption LIKE '%selfie%' OR caption LIKE '%a man %' OR caption LIKE '%young man%' ORDER BY id DESC LIMIT 4")
+    .catch(() => []);
+  const all = [...lines, ...captions.map((c) => `(photo) ${c.caption.slice(0, 200)}`)];
+  return all.length
+    ? `Work out how they look ONLY from these lines from their journal (some may be about other people: use what is clearly about them, ` +
+        `and keep the rest simple): ${all.map((l) => `"${l}"`).join(' / ')}`
+    : '';
+}
+
 /** Draws a script as one comic page and keeps it. */
 async function draw(db: SQLiteDatabase, s: ComicScript & { noteId?: number }, apiKey: string): Promise<Comic> {
-  // the last comic shows the characters: drawn again the same way
-  const prev = await db.getFirstAsync<{ file: string }>('SELECT file FROM comics ORDER BY at DESC LIMIT 1');
   const refs: { data: string; mimeType: string }[] = [];
-  if (prev) {
-    const f = new File(comicsDir(), prev.file);
-    if (f.exists) refs.push({ data: await f.base64(), mimeType: prev.file.endsWith('.jpg') ? 'image/jpeg' : 'image/png' });
-  }
-  const pic = await drawGemini(apiKey, MODEL, drawingPrompt(s, refs.length > 0));
+  const add = async (f: File) => {
+    if (f.exists) refs.push({ data: await f.base64(), mimeType: /\.jpe?g$/i.test(f.uri) ? 'image/jpeg' : 'image/png' });
+  };
+  // the selfies in the journal show who the main character is (the photo captions say which are selfies)
+  const selfies = await db
+    .getAllAsync<{ file: string }>("SELECT file FROM photos WHERE caption LIKE '%selfie%' ORDER BY id DESC LIMIT 2")
+    .catch(() => []);
+  for (const p of selfies) await add(new File(photosDir(), p.file));
+  const withSelfies = refs.length;
+  // the last comic shows the characters as drawn: drawn again the same way
+  const prev = await db.getFirstAsync<{ file: string }>('SELECT file FROM comics ORDER BY at DESC LIMIT 1');
+  if (prev) await add(new File(comicsDir(), prev.file));
+  const name = (await getSetting(db, 'name', '')).trim() || 'the main character';
+  const pic = await drawGemini(apiKey, MODEL, drawingPrompt(s, refs.length > withSelfies, withSelfies, name));
   const file = `${Date.now()}.${pic.mimeType.includes('jpeg') ? 'jpg' : 'png'}`;
   const f = new File(comicsDir(), file);
   f.create();
@@ -85,6 +123,12 @@ async function draw(db: SQLiteDatabase, s: ComicScript & { noteId?: number }, ap
     file,
     at,
   );
+  // the first comic fixes how they look: from now on the same description (editable in Settings later)
+  if (!(await getSetting(db, 'comics.look', '')).trim()) {
+    const name = (await getSetting(db, 'name', '')).trim().toLowerCase();
+    const me = s.cast.find((c) => name && c.name.toLowerCase().includes(name)) ?? s.cast[0];
+    if (me?.look) await setSetting(db, 'comics.look', me.look);
+  }
   return { id: r.lastInsertRowId, note_id: s.noteId ?? null, title: s.title, script: s, file, at };
 }
 
