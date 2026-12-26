@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BAR_SPACE, FloatingBar, useScrolled } from '../../components/FloatingBar';
 import { BlurSource, useBlurSource } from '../../components/Glass';
 import { PhotoViewer } from '../../components/PhotoViewer';
+import { ComicPlayer } from '../../components/ComicPlayer';
 import { ShowWash } from '../../components/radioParts';
 import { IconButton, PillButton } from '../../components/ui';
 import { comicUri, deleteComic, getComic, type Comic } from '../../lib/comics';
@@ -23,6 +24,7 @@ export default function ComicScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [comic, setComic] = useState<Comic | null>(null);
   const [zoom, setZoom] = useState(false);
+  const [playing, setPlaying] = useState(false);
   useEffect(() => {
     getComic(db, Number(id)).then(setComic).catch(() => {});
   }, [db, id]);
@@ -54,7 +56,8 @@ export default function ComicScreen() {
                 <Image source={{ uri: comicUri(comic.file) }} style={styles.page} resizeMode="contain" />
               </Pressable>
               <View style={styles.buttons}>
-                <PillButton label="Share" onPress={share} />
+                <PillButton label="▶ Play" onPress={() => setPlaying(true)} />
+                <PillButton label="Share" ghost onPress={share} />
                 {comic.note_id !== null && <PillButton label="The entry" ghost onPress={() => router.push(`/entry/${comic.note_id}`)} />}
               </View>
             </>
@@ -67,6 +70,7 @@ export default function ComicScreen() {
         <IconButton icon="trash-outline" label="Delete this comic" onPress={remove} />
       </FloatingBar>
       {comic && <PhotoViewer uris={[comicUri(comic.file)]} start={zoom ? 0 : null} onClose={() => setZoom(false)} />}
+      {comic && <ComicPlayer comic={comic} open={playing} onClose={() => setPlaying(false)} />}
     </View>
   );
 }

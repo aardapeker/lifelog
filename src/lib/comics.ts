@@ -1,7 +1,9 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { getChatConfig, PROVIDERS } from './chat';
+import { comicCast, panelLines } from './comicMotion';
 import { comicPrompt, drawingPrompt, parseComicScript, type ComicScript } from './comicScript';
+import { keepSample, playable, synthesize } from './tts';
 import { aboutUser, renderNotes } from './context';
 import { getSetting, setSetting, tooManyTries } from './db';
 import { drawGemini } from './gemini';
@@ -183,6 +185,29 @@ export async function makeComicNow(db: SQLiteDatabase): Promise<Comic> {
   return c;
 }
 
+/** A panel's voice file (made once, kept next to the page, so playing it again costs nothing). */
+const voiceFile = (c: Comic, i: number) => new File(comicsDir(), `${c.file.replace(/\.\w+$/, '')}-p${i}.wav`);
+
+/**
+ * The motion comic's voices: one clip per panel (narrator, characters, sound effects), made the first time
+ * it plays. Returns each panel's clip, or null for a panel where nothing is said.
+ */
+export async function voicePanels(db: SQLiteDatabase, c: Comic, onStep: (done: number, total: number) => void): Promise<(string | null)[]> {
+  const me = (await getSetting(db, 'name', '')).trim();
+  const cast = comicCast(c.script, me);
+  const out: (string | null)[] = [];
+  for (let i = 0; i < c.script.panels.length; i++) {
+    onStep(i, c.script.panels.length);
+    const lines = panelLines(c.script.panels[i]);
+    const f = voiceFile(c, i);
+    if (!lines.length) out.push(null);
+    else if (playable(f)) out.push(f.uri);
+    else out.push(keepSample(await synthesize(lines, cast), f));
+  }
+  onStep(c.script.panels.length, c.script.panels.length);
+  return out;
+}
+
 /** Deletes a comic (only when you ask: they're kept for good otherwise). */
 export async function deleteComic(db: SQLiteDatabase, id: number): Promise<void> {
   const c = await getComic(db, id);
@@ -190,5 +215,9 @@ export async function deleteComic(db: SQLiteDatabase, id: number): Promise<void>
   await db.runAsync('DELETE FROM comics WHERE id = ?', id);
   const f = new File(comicsDir(), c.file);
   if (f.exists) f.delete();
+  c.script.panels.forEach((_, i) => {
+    const v = voiceFile(c, i);
+    if (v.exists) v.delete();
+  });
 }
 
