@@ -3,8 +3,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, AppState, BackHandler, Easing, Image, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AFTER_MS, BED_VOLUME, DRIFT, frame, MOVE_MS, panelRegions, QUIET_MS } from '../lib/comicMotion';
-import { comicUri, voicePanels, type Comic } from '../lib/comics';
+import { AFTER_MS, BED_VOLUME, DRIFT, frame, MOVE_MS, QUIET_MS } from '../lib/comicMotion';
+import { comicUri, panelsOf, voicePanels, type Comic } from '../lib/comics';
 import { useRadio } from '../lib/radioEngine';
 import { colors, fonts } from '../lib/theme';
 import { playClip, type Talking } from '../lib/tts';
@@ -93,7 +93,7 @@ export function ComicPlayer({ comic, open, onClose }: { comic: Comic; open: bool
       b.play();
       bed.current = b;
     } catch {}
-    const regions = panelRegions(comic.script.panels.length);
+    const regions = await panelsOf(db, comic); // found in the picture, so the camera lands on the real panels
     for (let i = 0; i < regions.length; i++) {
       if (!still()) return;
       setStage({ kind: 'playing', panel: i });

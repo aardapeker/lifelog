@@ -11,6 +11,10 @@ export type ComicScript = {
   panels: ComicPanel[];
   /** How each character looks, so every panel (and the next comic) draws them the same. */
   cast: { name: string; look: string }[];
+  /** How the artist was asked to lay the panels out ('rows': stacked full-width; older comics: a grid). */
+  layout?: 'rows';
+  /** Where the panels really are on the page, found in the picture ([x, y, w, h] in fractions), once known. */
+  regions?: number[][];
 };
 
 /** What the script writer is told. `force`: the user asked for one now, so the funniest moment there is. */
@@ -74,15 +78,25 @@ export function parseComicScript(reply: string): ComicScript | null {
     .filter((c: { name: string; look: string }) => c.name && c.look)
     .slice(0, 4);
   const noteId = typeof o.noteId === 'number' ? o.noteId : Number(String(o.noteId ?? '').replace(/^#/, '')) || undefined;
-  return { funny: o.funny !== false && panels.length > 0, noteId, title: str(o.title, 60) || 'A day in the life', panels, cast };
+  const regions = Array.isArray(o.regions) && o.regions.every((r) => Array.isArray(r) && r.length === 4 && r.every((v) => typeof v === 'number')) ? (o.regions as number[][]) : undefined;
+  return {
+    funny: o.funny !== false && panels.length > 0,
+    noteId,
+    title: str(o.title, 60) || 'A day in the life',
+    panels,
+    cast,
+    ...(o.layout === 'rows' ? { layout: 'rows' as const } : {}),
+    ...(regions ? { regions } : {}),
+  };
 }
 
 /** What the image model gets: one page, the panels in order, every word spelled out. */
 export function drawingPrompt(s: ComicScript, withRef: boolean, selfies = 0, me = 'the main character'): string {
   const n = s.panels.length;
-  const grid = n === 4 ? 'a 2×2 grid of 4 panels' : n === 3 ? '3 panels (one wide panel on top, two below)' : `${n} panels`;
+  // stacked rows: what the artist drew anyway, it reads well on a phone, and the motion comic frames each row
   return [
-    `A single full-colour comic book page: ${grid}, read left to right, top to bottom.`,
+    `A single full-colour comic book page: ${n} panels stacked top to bottom, each the full width of the page and about ` +
+      'the same height, with clear white gutters between them.',
     'Style: a mix of American comic books and manga. Bold black ink outlines, dynamic angles, expressive exaggerated faces, ' +
       'speed lines and halftone shading, vibrant flat colours, sound effects in big comic lettering. Clean white speech bubbles ' +
       'and yellow caption boxes with clear, readable hand-lettered text.',

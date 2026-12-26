@@ -4,7 +4,7 @@ import { getChatConfig, PROVIDERS } from './chat';
 import { Asset } from 'expo-asset';
 import { Image } from 'react-native';
 import { ComicVideo } from '../../modules/comic-video';
-import { BED_VOLUME, comicCast, panelLines, videoTimeline } from './comicMotion';
+import { BED_VOLUME, comicCast, panelLines, panelRegions, videoTimeline, type Region } from './comicMotion';
 import { comicPrompt, drawingPrompt, parseComicScript, type ComicScript } from './comicScript';
 import { clipSeconds, keepSample, playable, synthesize } from './tts';
 import { aboutUser, renderNotes } from './context';
@@ -118,6 +118,7 @@ async function draw(db: SQLiteDatabase, s: ComicScript & { noteId?: number }, ap
   if (prev) await add(new File(comicsDir(), prev.file));
   const name = (await getSetting(db, 'name', '')).trim() || 'the main character';
   const pic = await drawGemini(apiKey, MODEL, drawingPrompt(s, refs.length > withSelfies, withSelfies, name));
+  s = { ...s, layout: 'rows' }; // how it was asked to be laid out (the motion comic's fallback)
   const file = `${Date.now()}.${pic.mimeType.includes('jpeg') ? 'jpg' : 'png'}`;
   const f = new File(comicsDir(), file);
   f.create();
@@ -211,6 +212,25 @@ export async function voicePanels(db: SQLiteDatabase, c: Comic, onStep: (done: n
   return out;
 }
 
+/**
+ * Where a comic's panels are: found in the picture (by the gaps between them) and remembered; when they can't
+ * be found (or the count is off), where the artist was asked to put them.
+ */
+export async function panelsOf(db: SQLiteDatabase, c: Comic): Promise<Region[]> {
+  const n = c.script.panels.length;
+  const asRegion = (r: number[]): Region => ({ x: r[0], y: r[1], w: r[2], h: r[3] });
+  if (c.script.regions?.length === n) return c.script.regions.map(asRegion);
+  try {
+    const found = (await ComicVideo?.panels(comicUri(c.file))) ?? [];
+    if (found.length === n) {
+      c.script = { ...c.script, regions: found };
+      await db.runAsync('UPDATE comics SET script = ? WHERE id = ?', JSON.stringify(c.script), c.id);
+      return found.map(asRegion);
+    }
+  } catch {}
+  return panelRegions(n, c.script.layout);
+}
+
 /** The video's size: tall, for a phone (WhatsApp status, Instagram stories, Shorts). */
 const VIDEO = { width: 1080, height: 1920, fps: 30 };
 export const canMakeVideo = () => !!ComicVideo;
@@ -227,7 +247,7 @@ export async function comicVideo(db: SQLiteDatabase, c: Comic, onStep: (msg: str
   onStep('🎬 Making the video…');
   const page = new File(comicsDir(), c.file);
   const size = await new Promise<{ w: number; h: number }>((ok) => Image.getSize(page.uri, (w, h) => ok({ w, h }), () => ok({ w: 3, h: 4 })));
-  const tl = videoTimeline(c.script.panels.length, clips.map((u) => (u ? (clipSeconds(u) ?? 0) * 1000 : null)), size.w, size.h, VIDEO.width / VIDEO.height);
+  const tl = videoTimeline(await panelsOf(db, c), clips.map((u) => (u ? (clipSeconds(u) ?? 0) * 1000 : null)), size.w, size.h, VIDEO.width / VIDEO.height);
   const asRect = (r: { x: number; y: number; w: number; h: number }) => [r.x, r.y, r.w, r.h];
   const bed = await Asset.fromModule(require('../../assets/sounds/commercial-bed.mp3'))
     .downloadAsync()

@@ -16,6 +16,8 @@ export type ComicVideoSpec = {
 };
 
 interface ComicVideoNative {
+  /** Where the panels are on a page (found by the gaps between them), [x, y, w, h] in fractions, in reading order. */
+  panels(image: string): Promise<number[][]>;
   /** Makes the video; resolves with its path. Runs off the main thread (it takes a few seconds). */
   render(spec: ComicVideoSpec): Promise<string>;
 }

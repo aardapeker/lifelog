@@ -32,6 +32,17 @@ class ComicVideoModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ComicVideo")
 
+    /** Where the panels are on a page: [[x, y, w, h], …] in fractions, in reading order (empty if unclear). */
+    AsyncFunction("panels") { uri: String, promise: Promise ->
+      Thread {
+        try {
+          promise.resolve(findPanels(pathOf(uri)))
+        } catch (e: Throwable) {
+          promise.reject("ERR_COMIC_PANELS", e.message ?: e.toString(), e)
+        }
+      }.start()
+    }
+
     AsyncFunction("render") { spec: Map<String, Any?>, promise: Promise ->
       Thread {
         try {
@@ -48,6 +59,58 @@ private const val RATE = 24000
 private const val TIMEOUT_US = 10_000L
 
 private fun pathOf(uri: String) = if (uri.startsWith("file://")) uri.removePrefix("file://") else uri
+
+/**
+ * Panels found by their gutters: comic pages have light gaps between the panels. Rows that are almost all light
+ * split the page into bands; inside a band, columns that are almost all light split it into panels. Small bits
+ * (the title, a stray line) are left out. Done on a small copy of the page, so it takes a moment.
+ */
+private fun findPanels(path: String): List<List<Double>> {
+  val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+  val bmp = BitmapFactory.decodeFile(path, opts) ?: return emptyList()
+  val w = bmp.width
+  val h = bmp.height
+  val px = IntArray(w * h)
+  bmp.getPixels(px, 0, w, 0, 0, w, h)
+  bmp.recycle()
+  fun light(c: Int): Boolean {
+    val r = (c shr 16) and 0xff
+    val g = (c shr 8) and 0xff
+    val b = c and 0xff
+    return r * 0.299 + g * 0.587 + b * 0.114 > 222
+  }
+  fun lightRow(y: Int, x0: Int, x1: Int): Boolean {
+    var n = 0
+    for (x in x0 until x1) if (light(px[y * w + x])) n++
+    return n >= (x1 - x0) * 0.93
+  }
+  fun lightCol(x: Int, y0: Int, y1: Int): Boolean {
+    var n = 0
+    for (y in y0 until y1) if (light(px[y * w + x])) n++
+    return n >= (y1 - y0) * 0.93
+  }
+  /** Runs of "not a gap" in 0 until n, at least `min` long. */
+  fun runs(n: Int, min: Int, gap: (Int) -> Boolean): List<IntRange> {
+    val out = mutableListOf<IntRange>()
+    var start = -1
+    for (i in 0..n) {
+      val inside = i < n && !gap(i)
+      if (inside && start < 0) start = i
+      if (!inside && start >= 0) {
+        if (i - start >= min) out.add(start until i)
+        start = -1
+      }
+    }
+    return out
+  }
+  val panels = mutableListOf<List<Double>>()
+  for (band in runs(h, (h * 0.12).toInt()) { lightRow(it, 0, w) }) {
+    for (col in runs(w, (w * 0.18).toInt()) { lightCol(it, band.first, band.last + 1) }) {
+      panels.add(listOf(col.first.toDouble() / w, band.first.toDouble() / h, (col.last + 1 - col.first).toDouble() / w, (band.last + 1 - band.first).toDouble() / h))
+    }
+  }
+  return panels
+}
 
 private class Shot(val from: FloatArray, val to: FloatArray, val ms: Double, val ease: String)
 

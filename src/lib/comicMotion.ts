@@ -16,8 +16,9 @@ export type Region = { x: number; y: number; w: number; h: number };
  * title. A little generous: the camera frames the panel with some page around it, so a slightly different
  * drawing still fits.
  */
-export function panelRegions(n: number): Region[] {
+export function panelRegions(n: number, layout?: 'rows'): Region[] {
   const top = 0.06; // the title banner, if there is one
+  if (layout === 'rows') return Array.from({ length: n }, (_, i) => ({ x: 0, y: top + ((1 - top) / n) * i, w: 1, h: (1 - top) / n }));
   const h = (1 - top) / 2;
   if (n >= 4)
     return [
@@ -128,13 +129,13 @@ export type Shot = { from: Region; to: Region; ms: number; ease: 'inout' | 'line
  * The whole video: the page, then each panel (glide there, drift in while it's said), then back to the page.
  * `clipMs[i]`: how long panel i's voice is (null: nobody speaks). The voices start when their panel's drift does.
  */
-export function videoTimeline(panels: number, clipMs: (number | null)[], pw: number, ph: number, aspect: number): { shots: Shot[]; clips: { panel: number; atMs: number }[]; ms: number } {
+export function videoTimeline(regions: Region[], clipMs: (number | null)[], pw: number, ph: number, aspect: number): { shots: Shot[]; clips: { panel: number; atMs: number }[]; ms: number } {
   const page = videoRect({ x: 0, y: 0, w: 1, h: 1 }, pw, ph, aspect, 1.02);
   const shots: Shot[] = [{ from: page, to: page, ms: 800, ease: 'linear' }];
   const clips: { panel: number; atMs: number }[] = [];
   let at = 800;
   let cam = page;
-  panelRegions(panels).forEach((r, i) => {
+  regions.forEach((r, i) => {
     const to = videoRect(r, pw, ph, aspect);
     shots.push({ from: cam, to, ms: MOVE_MS, ease: 'inout' });
     at += MOVE_MS;
