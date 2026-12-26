@@ -1,0 +1,7 @@
+{
+  "name": "comic-video",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lifelog's comic pages as MP4 videos, made on the phone with Android's own encoders",
+  "main": "index.ts"
+}

@@ -3,7 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, AppState, BackHandler, Easing, Image, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { frame, panelRegions } from '../lib/comicMotion';
+import { AFTER_MS, BED_VOLUME, DRIFT, frame, MOVE_MS, panelRegions, QUIET_MS } from '../lib/comicMotion';
 import { comicUri, voicePanels, type Comic } from '../lib/comics';
 import { useRadio } from '../lib/radioEngine';
 import { colors, fonts } from '../lib/theme';
@@ -18,10 +18,6 @@ import { PillButton } from './ui';
  * The voices are made the first time (one clip per panel) and kept, so playing it again is free.
  */
 
-const MOVE_MS = 900; // the camera's glide to the next panel
-const QUIET_MS = 2600; // a panel where nobody speaks
-const AFTER_MS = 700; // a breath after the last word, before moving on
-const BED_VOLUME = 0.1;
 
 export function ComicPlayer({ comic, open, onClose }: { comic: Comic; open: boolean; onClose: () => void }) {
   const db = useSQLiteContext();
@@ -108,7 +104,7 @@ export function ComicPlayer({ comic, open, onClose }: { comic: Comic; open: bool
       const clip = clips[i];
       const t = clip ? playClip(clip, false) : null;
       talk.current = t;
-      const drift = Animated.timing(scale, { toValue: to.scale * 1.07, duration: 8000, easing: Easing.linear, useNativeDriver: true });
+      const drift = Animated.timing(scale, { toValue: to.scale * DRIFT, duration: 8000, easing: Easing.linear, useNativeDriver: true });
       drift.start();
       if (t) await t.done;
       else await wait(QUIET_MS);

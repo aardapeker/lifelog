@@ -10,7 +10,7 @@ import { PhotoViewer } from '../../components/PhotoViewer';
 import { ComicPlayer } from '../../components/ComicPlayer';
 import { ShowWash } from '../../components/radioParts';
 import { IconButton, PillButton } from '../../components/ui';
-import { comicUri, deleteComic, getComic, type Comic } from '../../lib/comics';
+import { canMakeVideo, comicUri, comicVideo, deleteComic, getComic, type Comic } from '../../lib/comics';
 import { showAlert } from '../../lib/dialog';
 import { formatDate } from '../../lib/notes';
 import { colors, fonts } from '../../lib/theme';
@@ -25,6 +25,21 @@ export default function ComicScreen() {
   const [comic, setComic] = useState<Comic | null>(null);
   const [zoom, setZoom] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [making, setMaking] = useState('');
+  const [problem, setProblem] = useState('');
+  const video = async () => {
+    if (!comic || making) return;
+    setProblem('');
+    setMaking('…');
+    try {
+      const uri = await comicVideo(db, comic, setMaking);
+      setMaking('');
+      await Sharing.shareAsync(uri, { mimeType: 'video/mp4', dialogTitle: comic.title }).catch(() => {});
+    } catch (e) {
+      setMaking('');
+      setProblem(e instanceof Error ? e.message : String(e));
+    }
+  };
   useEffect(() => {
     getComic(db, Number(id)).then(setComic).catch(() => {});
   }, [db, id]);
@@ -58,8 +73,10 @@ export default function ComicScreen() {
               <View style={styles.buttons}>
                 <PillButton label="▶ Play" onPress={() => setPlaying(true)} />
                 <PillButton label="Share" ghost onPress={share} />
+                {canMakeVideo() && <PillButton label={making || '🎬 Video'} ghost onPress={video} disabled={!!making} />}
                 {comic.note_id !== null && <PillButton label="The entry" ghost onPress={() => router.push(`/entry/${comic.note_id}`)} />}
               </View>
+              {!!problem && <Text style={styles.problem}>{problem}</Text>}
             </>
           )}
         </ScrollView>
@@ -82,5 +99,6 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.display, fontSize: 28, color: colors.text },
   when: { fontFamily: fonts.sansRegular, fontSize: 13, color: colors.muted, marginBottom: 10 },
   page: { width: '100%', aspectRatio: 3 / 4, borderRadius: 10, backgroundColor: colors.raised },
-  buttons: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
+  problem: { fontFamily: fonts.sansRegular, fontSize: 13, color: colors.danger, marginTop: 8 },
 });

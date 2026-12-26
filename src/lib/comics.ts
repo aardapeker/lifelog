@@ -1,9 +1,12 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { getChatConfig, PROVIDERS } from './chat';
-import { comicCast, panelLines } from './comicMotion';
+import { Asset } from 'expo-asset';
+import { Image } from 'react-native';
+import { ComicVideo } from '../../modules/comic-video';
+import { BED_VOLUME, comicCast, panelLines, videoTimeline } from './comicMotion';
 import { comicPrompt, drawingPrompt, parseComicScript, type ComicScript } from './comicScript';
-import { keepSample, playable, synthesize } from './tts';
+import { clipSeconds, keepSample, playable, synthesize } from './tts';
 import { aboutUser, renderNotes } from './context';
 import { getSetting, setSetting, tooManyTries } from './db';
 import { drawGemini } from './gemini';
@@ -208,6 +211,40 @@ export async function voicePanels(db: SQLiteDatabase, c: Comic, onStep: (done: n
   return out;
 }
 
+/** The video's size: tall, for a phone (WhatsApp status, Instagram stories, Shorts). */
+const VIDEO = { width: 1080, height: 1920, fps: 30 };
+export const canMakeVideo = () => !!ComicVideo;
+
+/**
+ * The motion comic as an MP4 (made on the phone, modules/comic-video): the same camera path and voices as ▶ Play,
+ * the ukulele under it. Kept next to the page, so sharing it again is instant.
+ */
+export async function comicVideo(db: SQLiteDatabase, c: Comic, onStep: (msg: string) => void): Promise<string> {
+  if (!ComicVideo) throw new Error('Making videos needs the newest Lifelog (1.0.135 or later).');
+  const out = new File(comicsDir(), `${c.file.replace(/\.\w+$/, '')}.mp4`);
+  if (out.exists && (out.size ?? 0) > 0) return out.uri;
+  const clips = await voicePanels(db, c, (done, total) => onStep(`🎙️ Voices ${Math.min(done + 1, total)} of ${total}…`));
+  onStep('🎬 Making the video…');
+  const page = new File(comicsDir(), c.file);
+  const size = await new Promise<{ w: number; h: number }>((ok) => Image.getSize(page.uri, (w, h) => ok({ w, h }), () => ok({ w: 3, h: 4 })));
+  const tl = videoTimeline(c.script.panels.length, clips.map((u) => (u ? (clipSeconds(u) ?? 0) * 1000 : null)), size.w, size.h, VIDEO.width / VIDEO.height);
+  const asRect = (r: { x: number; y: number; w: number; h: number }) => [r.x, r.y, r.w, r.h];
+  const bed = await Asset.fromModule(require('../../assets/sounds/commercial-bed.mp3'))
+    .downloadAsync()
+    .then((a) => a.localUri)
+    .catch(() => null);
+  await ComicVideo.render({
+    ...VIDEO,
+    image: page.uri,
+    out: out.uri,
+    shots: tl.shots.map((s) => ({ from: asRect(s.from), to: asRect(s.to), ms: s.ms, ease: s.ease })),
+    clips: tl.clips.map((k) => ({ path: clips[k.panel]!, atMs: k.atMs })),
+    bed,
+    bedVolume: BED_VOLUME,
+  });
+  return out.uri;
+}
+
 /** Deletes a comic (only when you ask: they're kept for good otherwise). */
 export async function deleteComic(db: SQLiteDatabase, id: number): Promise<void> {
   const c = await getComic(db, id);
@@ -219,5 +256,7 @@ export async function deleteComic(db: SQLiteDatabase, id: number): Promise<void>
     const v = voiceFile(c, i);
     if (v.exists) v.delete();
   });
+  const video = new File(comicsDir(), `${c.file.replace(/\.\w+$/, '')}.mp4`);
+  if (video.exists) video.delete();
 }
 
